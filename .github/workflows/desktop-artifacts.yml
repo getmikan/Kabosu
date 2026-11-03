@@ -491,6 +491,15 @@ jobs:
       MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
       MINISIGN_SIGN_PASSWORD: ${{ secrets.MINISIGN_SIGN_PASSWORD }}
     steps:
+      # The in-app updater refuses anything unsigned, so a release without a
+      # signature would strand every installed client. Forks without the secret
+      # still build (docs/UPDATES.md).
+      - name: Refuse to publish an unsigned release
+        if: ${{ github.repository == 'getmikan/Kabosu' && env.MINISIGN_SECRET_KEY == '' }}
+        run: |
+          echo "::error::MINISIGN_SECRET_KEY is not set, see docs/UPDATES.md"
+          exit 1
+
       # Checkout first so Changelog.md is in the workspace for the release-notes
       # step; download-artifact then adds dist/ alongside it.
       - uses: actions/checkout@v4
@@ -522,6 +531,15 @@ jobs:
           printf '%s\n' "$MINISIGN_SIGN_PASSWORD" | minisign -S -s minisign.key -m dist/SHA256SUMS
           rm -f minisign.key
           test -f dist/SHA256SUMS.minisig && echo "signed OK"
+          # A key the app does not trust would make it refuse this release.
+          trusted=false
+          while IFS= read -r key; do
+            if minisign -Vm dist/SHA256SUMS -P "$key"; then trusted=true; fi
+          done < <(sed -n 's/^[[:space:]]*"\(RW[A-Za-z0-9+\/=]*\)",.*/\1/p' apps/sloth-clash-desktop/app_update_verify.go)
+          if [ "$trusted" != true ]; then
+            echo "::error::SHA256SUMS is not signed by a key in app_update_verify.go"
+            exit 1
+          fi
 
       # Release body = the English section of this version's Changelog entry.
       # We author Changelog.md per release (Security/Features/Fixes as prose);

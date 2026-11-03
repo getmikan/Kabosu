@@ -85,7 +85,7 @@ Windows ICOs contain multiple sizes; Wails generates the macOS and Linux applica
 
 Run `pnpm run test:required` for the existing required checks and `pnpm run lint` for the frontend. [Desktop artifacts](.github/workflows/desktop-artifacts.yml) builds platform packages; [Core build](.github/workflows/core-build.yml) builds the pinned Citrus core.
 
-Before distributing signed updates, configure a **Kabosu-owned minisign key** and repository signing secrets using [UPDATES.md](docs/UPDATES.md). The inherited upstream public key has not been replaced by this branding change. Verification remains enforced; unsigned or differently signed Windows updates are refused. Optional SignPath, winget, AUR and Pages publishing require the fork's own configuration; this README does not imply those services are registered or live.
+In-app updates are signed with a **Kabosu-owned minisign key** ([UPDATES.md](docs/UPDATES.md)). Verification is enforced: unsigned or differently signed Windows updates are refused. Optional SignPath, winget, AUR and Pages publishing require the fork's own configuration; this README does not imply those services are registered or live.
 
 ## Contributing and security
 

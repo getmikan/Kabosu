@@ -3,9 +3,11 @@
 Kabosu ships a **fail-closed, signed** in-app updater. This document is for
 maintainers cutting releases and managing the signing key.
 
-## Fork setup required
+## Kabosu's signing key
 
-Kabosu checks releases at `getmikan/Kabosu`. The branding change preserves the upstream minisign public key in `app_update_verify.go`; it is not a Kabosu signing identity. Before distributing automatic updates, generate a Kabosu-owned key, replace the embedded trust key and configure the matching CI secrets. Keep signature verification enabled. Until then, unsigned or differently signed Windows updates are rejected.
+Kabosu checks releases at `getmikan/Kabosu` and trusts one minisign key, id `E8E0BE39879F25E4`, embedded in `app_update_verify.go`. Its private half and password are kept offline by the maintainer and in the repository secrets below. Builds before `0.1.1-beta.5` trust only the upstream project's key, which no Kabosu release was ever signed with, so they must be updated by hand once.
+
+A fork must generate its own key, replace the embedded one and configure the matching CI secrets. Keep signature verification enabled: unsigned or differently signed Windows updates are rejected.
 
 SignPath uses repository variables `SIGNPATH_PROJECT_SLUG` and `SIGNPATH_SIGNING_POLICY`, plus the fork's `SIGNPATH_ORGANIZATION_ID` and API token. An upstream project slug must not be reused.
 
@@ -57,7 +59,9 @@ Add two **repository secrets** (Settings → Secrets and variables → Actions):
 
 The release job (`.github/workflows/desktop-artifacts.yml`) uses them to sign
 `SHA256SUMS` → `SHA256SUMS.minisig`. The signing step is guarded by
-`if: env.MINISIGN_SECRET_KEY != ''`, so forks without the secret still build.
+`if: env.MINISIGN_SECRET_KEY != ''`, so forks without the secret still build. In
+`getmikan/Kabosu` a missing secret fails the release, and so does a signature
+from a key that `app_update_verify.go` does not trust.
 
 ## Cutting a release
 
@@ -68,12 +72,14 @@ The release job (`.github/workflows/desktop-artifacts.yml`) uses them to sign
    - generates `SHA256SUMS` over the assets (by basename);
    - **minisign-signs** it → `SHA256SUMS.minisig`;
    - publishes everything to the GitHub release.
-3. The release must be a **normal release, not a prerelease** — the updater
-   queries `releases/latest`, which GitHub excludes prereleases from.
+3. A tag with a suffix (`vX.Y.Z-beta.N`) makes a **prerelease**: signed the same
+   way, but it only reaches the beta channel. The stable channel queries
+   `releases/latest`, which GitHub excludes prereleases from.
 
-> First time / sanity check: sign a sample file locally with the key and run the
-> verifier (`go test ./... -run TestVerifyMinisign` covers the parser; for an
-> end-to-end check, install the previous version and use **Check for updates**).
+> Sanity check: `go test ./... -run TestVerifyMinisign` covers the parser, and
+> `SLOTH_CHECK_RELEASE=<tag> go test . -run TestIntegrationPublishedReleaseIsSigned`
+> runs the Update button's check against a published release. For an end-to-end
+> check, install the previous version and use **Check for updates**.
 
 ## Platform support
 

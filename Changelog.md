@@ -12,6 +12,7 @@
 - **Fixed:** the default auto-update interval could not be typed: the first digit of 120 turned into the 5-minute minimum at once.
 - **Beta versions:** Settings → Beta versions gets new versions before the stable release. Off by default; betas move on to the stable release once it is out.
 - **Update button in the navigation:** when a new version is out, an Update button appears under Settings. One click downloads the update, verifies its signature and installs it (Windows); on macOS and Linux it opens the download page.
+- **Signed updates:** releases are now signed with Kabosu's own key, which is what lets the Update button install them. Builds before 0.1.1-beta.5 trust only the key of the project Kabosu forked from and refuse every Kabosu release: install 0.1.1-beta.5 from the release page once, and updates work from there on.
 - **Fixed:** Connect failed with `proxy-groups[0] "VPN" references unknown proxy/group "Auto"` when a profile's merge template added its own group pointing at the built-in `Auto` (or `Manual`) group. The app dropped those built-in groups as soon as a custom group appeared; it now keeps any built-in group that another group or a rule still points at.
 
 ## Kabosu desktop `0.1.0` — 2026-10-22

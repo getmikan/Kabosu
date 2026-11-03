@@ -3,11 +3,66 @@ package main
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"embed"
 	"encoding/base64"
+	"os"
+	"strings"
 	"testing"
 
 	"golang.org/x/crypto/blake2b"
 )
+
+// Signed by minisign 0.11 itself, the version CI installs, with a throwaway key:
+// the signatures built below only prove this parser agrees with itself.
+const (
+	realMinisignPub     = "RWTblLTVwAOBmgb7n0gSPGpLXY7nG3ZrKNArugP+FBgCGN76TpmVRoHU"
+	realMinisignMessage = "0123abc  Kabosu-windows-amd64-installer.exe\n"
+	realMinisigHashed   = "untrusted comment: signature from minisign secret key\n" +
+		"RUTblLTVwAOBmoUu6fWbyatS2BiAc5O54zOmQ7NQM8f+QZMzaUwn8ofj2ilvL8PFnmo1YJGPc6fanvFYioaHwQkKq/1KwSWp+gc=\n" +
+		"trusted comment: timestamp:1793716904\tfile:SHA256SUMS\thashed\n" +
+		"iCO71mljSRev9cI0uBWisWDvsVlSWxLCTeKKGz0QlS5jnY6M3a/v6+cAbzzDzCuqCyOp5f+YbcJ8Fq1ZIdshBA==\n"
+	realMinisigLegacy = "untrusted comment: signature from minisign secret key\n" +
+		"RWTblLTVwAOBmhrIP1GGiX6VXvKES6b8EMGi241h05jooOuTGGFBMNZTeWeGT7lqjXdDhwzyxI0Gi5+Ruw9v9zVFSLjuUn7qPg8=\n" +
+		"trusted comment: timestamp:1793716904\tfile:SHA256SUMS\n" +
+		"YCoFiGZhyw9BdWnmhhOL7837B+I3Du1P7N5pfl2iAfe87fJ0QwkY24goXgYX4rcK4k63VZfsACLFjlNhL+d7Aw==\n"
+)
+
+func TestVerifyMinisignRealSignatures(t *testing.T) {
+	trusted := []string{realMinisignPub}
+	for name, sig := range map[string]string{"hashed": realMinisigHashed, "legacy": realMinisigLegacy} {
+		t.Run(name, func(t *testing.T) {
+			if err := verifyMinisign([]byte(realMinisignMessage), []byte(sig), trusted); err != nil {
+				t.Fatalf("a real signature must verify: %v", err)
+			}
+			if err := verifyMinisign([]byte("deadbeef  evil.exe\n"), []byte(sig), trusted); err == nil {
+				t.Fatal("a changed checksums file must not verify")
+			}
+			if err := verifyMinisign([]byte(realMinisignMessage), []byte(sig), trustedUpdateKeys); err == nil {
+				t.Fatal("a key the app does not trust must not verify")
+			}
+		})
+	}
+}
+
+// With SLOTH_CHECK_RELEASE=<tag> the check behind the Update button runs against
+// that published release: a key this build trusts must have signed its checksums.
+func TestIntegrationPublishedReleaseIsSigned(t *testing.T) {
+	tag := strings.TrimSpace(os.Getenv("SLOTH_CHECK_RELEASE"))
+	if tag == "" {
+		t.Skip("set SLOTH_CHECK_RELEASE to run")
+	}
+	var b embed.FS
+	digest, verified, err := NewApp(b).resolveInstallerDigest(tag, "Kabosu-windows-amd64-installer.exe")
+	if err != nil {
+		t.Fatalf("resolve digest: %v", err)
+	}
+	if !verified {
+		t.Fatalf("%s is not signed", tag)
+	}
+	if len(digest) != 64 {
+		t.Fatalf("bad installer digest %q", digest)
+	}
+}
 
 // buildTestKeypair returns a trusted-keys entry (base64 .pub value) plus the
 // matching private key and key id.

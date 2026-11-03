@@ -63,7 +63,7 @@ pnpm run desktop:packaging
 
 运行 `pnpm run test:required` 执行必要检查，`pnpm run lint` 检查前端代码。平台包由 [Desktop artifacts](../.github/workflows/desktop-artifacts.yml) 构建。
 
-发布自有签名更新前，必须按 [UPDATES.md](UPDATES.md) 配置 Kabosu 的 minisign 密钥和仓库 secrets。本次品牌修改保留了上游公钥；未签名或使用其他密钥签名的 Windows 更新仍会被拒绝。SignPath、winget、AUR 和 Pages 需要分支自己的配置，本文不表示这些服务已经上线。
+应用内更新使用 Kabosu 自有的 minisign 密钥签名（见 [UPDATES.md](UPDATES.md)）。签名验证始终生效：未签名或使用其他密钥签名的 Windows 更新会被拒绝。SignPath、winget、AUR 和 Pages 需要分支自己的配置，本文不表示这些服务已经上线。
 
 ## 贡献与许可
 
