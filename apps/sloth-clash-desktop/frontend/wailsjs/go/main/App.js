@@ -86,16 +86,16 @@ export function CopyTunDiagnostics() {
   return window['go']['main']['App']['CopyTunDiagnostics']()
 }
 
-export function DeleteAppRoute(arg1) {
-  return window['go']['main']['App']['DeleteAppRoute'](arg1)
-}
-
 export function DeleteCustomProxy(arg1) {
   return window['go']['main']['App']['DeleteCustomProxy'](arg1)
 }
 
 export function DeleteProfile(arg1) {
   return window['go']['main']['App']['DeleteProfile'](arg1)
+}
+
+export function DeleteRoute(arg1) {
+  return window['go']['main']['App']['DeleteRoute'](arg1)
 }
 
 export function DeriveAgePublicKey(arg1) {
@@ -182,6 +182,10 @@ export function GetProfileRulesBaseline(arg1) {
   return window['go']['main']['App']['GetProfileRulesBaseline'](arg1)
 }
 
+export function GetRouteCatalog() {
+  return window['go']['main']['App']['GetRouteCatalog']()
+}
+
 export function GetRuntimeDiagEvents() {
   return window['go']['main']['App']['GetRuntimeDiagEvents']()
 }
@@ -214,6 +218,10 @@ export function ImportProfileFromURL(arg1, arg2) {
   return window['go']['main']['App']['ImportProfileFromURL'](arg1, arg2)
 }
 
+export function ImportProxies(arg1, arg2) {
+  return window['go']['main']['App']['ImportProxies'](arg1, arg2)
+}
+
 export function InstallService() {
   return window['go']['main']['App']['InstallService']()
 }
@@ -232,6 +240,10 @@ export function ListRunningApps() {
 
 export function MarkQuitIntent() {
   return window['go']['main']['App']['MarkQuitIntent']()
+}
+
+export function MoveRoute(arg1, arg2) {
+  return window['go']['main']['App']['MoveRoute'](arg1, arg2)
 }
 
 export function NavigateUIScreen(arg1) {
@@ -302,12 +314,12 @@ export function RestartCore() {
   return window['go']['main']['App']['RestartCore']()
 }
 
-export function SaveAppRoute(arg1) {
-  return window['go']['main']['App']['SaveAppRoute'](arg1)
-}
-
 export function SaveCustomProxy(arg1, arg2) {
   return window['go']['main']['App']['SaveCustomProxy'](arg1, arg2)
+}
+
+export function SaveRoute(arg1) {
+  return window['go']['main']['App']['SaveRoute'](arg1)
 }
 
 export function SelectProxyGroup(arg1) {
@@ -376,6 +388,10 @@ export function SetProxyNode(arg1, arg2) {
 
 export function SetRealitySettings(arg1) {
   return window['go']['main']['App']['SetRealitySettings'](arg1)
+}
+
+export function SetRouteEnabled(arg1, arg2) {
+  return window['go']['main']['App']['SetRouteEnabled'](arg1, arg2)
 }
 
 export function SetTrafficMode(arg1) {

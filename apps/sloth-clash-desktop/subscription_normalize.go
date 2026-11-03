@@ -83,18 +83,26 @@ func splitRuleCSV(rule string) []string {
 	}
 	out := make([]string, 0, 8)
 	var b strings.Builder
+	// Only logic rules nest: elsewhere a parenthesis is part of a name, and one
+	// that does not pair up must not swallow the commas after it.
+	head, _, _ := strings.Cut(s, ",")
+	nests := false
+	switch strings.ToUpper(strings.TrimSpace(head)) {
+	case "AND", "OR", "NOT", "SUB-RULE":
+		nests = true
+	}
 	depth := 0
 	for _, ch := range s {
-		switch ch {
-		case '(':
+		switch {
+		case nests && ch == '(':
 			depth++
 			b.WriteRune(ch)
-		case ')':
+		case nests && ch == ')':
 			if depth > 0 {
 				depth--
 			}
 			b.WriteRune(ch)
-		case ',':
+		case ch == ',':
 			if depth == 0 {
 				out = append(out, strings.TrimSpace(b.String()))
 				b.Reset()

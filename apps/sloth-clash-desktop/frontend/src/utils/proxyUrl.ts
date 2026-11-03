@@ -14,6 +14,34 @@ const SCHEMES: Record<string, 'socks5' | 'http'> = {
   http: 'http',
 }
 
+const SHARE_LINKS: Record<string, string> = {
+  vless: 'VLESS',
+  vmess: 'VMess',
+  ss: 'Shadowsocks',
+  trojan: 'Trojan',
+  hysteria2: 'Hysteria2',
+  hy2: 'Hysteria2',
+  tuic: 'TUIC',
+}
+
+/** The protocol of a share link, as it is shown; null for anything else. */
+export function shareLinkType(raw: string): string | null {
+  const scheme = /^([a-z0-9]+):\/\/\S+$/i.exec(raw.trim())
+  return (scheme && SHARE_LINKS[scheme[1].toLowerCase()]) || null
+}
+
+/** A proxy's Type as it is shown. */
+export function proxyTypeLabel(type: string): string {
+  if (type === 'socks5') return 'SOCKS5'
+  if (type === 'http') return 'HTTP'
+  return SHARE_LINKS[type] ?? type
+}
+
+/** Whether the keychain holds a share link for a proxy of this Type. */
+export function isLinkProxyType(type: string): boolean {
+  return type in SHARE_LINKS
+}
+
 function validPort(v: string): number | null {
   if (!/^\d{1,5}$/.test(v)) return null
   const n = Number(v)

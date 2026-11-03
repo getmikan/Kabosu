@@ -59,13 +59,13 @@ export function Connect(): Promise<main.AppState>
 
 export function CopyTunDiagnostics(): Promise<string>
 
-export function DeleteAppRoute(arg1: string): Promise<main.AppRoutingSettings>
-
 export function DeleteCustomProxy(
   arg1: string,
 ): Promise<main.AppRoutingSettings>
 
 export function DeleteProfile(arg1: string): Promise<main.AppState>
+
+export function DeleteRoute(arg1: string): Promise<main.AppRoutingSettings>
 
 export function DeriveAgePublicKey(arg1: string): Promise<string>
 
@@ -113,6 +113,8 @@ export function GetProfileRulesBaseline(
   arg1: string,
 ): Promise<main.ProfileRulesBaseline>
 
+export function GetRouteCatalog(): Promise<main.RouteCatalog>
+
 export function GetRuntimeDiagEvents(): Promise<Array<main.RuntimeDiagEvent>>
 
 export function GetServiceInfo(): Promise<main.ServiceRuntimeInfo>
@@ -135,6 +137,11 @@ export function ImportProfileFromURL(
   arg2: string,
 ): Promise<main.AppState>
 
+export function ImportProxies(
+  arg1: string,
+  arg2: boolean,
+): Promise<main.ProxyImport>
+
 export function InstallService(): Promise<main.TunSetupResult>
 
 export function IsBootSettled(): Promise<boolean>
@@ -144,6 +151,11 @@ export function ListProfiles(): Promise<Array<main.Profile>>
 export function ListRunningApps(): Promise<Array<main.RunningApp>>
 
 export function MarkQuitIntent(): Promise<void>
+
+export function MoveRoute(
+  arg1: string,
+  arg2: number,
+): Promise<main.AppRoutingSettings>
 
 export function NavigateUIScreen(arg1: string): Promise<void>
 
@@ -189,14 +201,12 @@ export function ResetSubscriptionCache(): Promise<void>
 
 export function RestartCore(): Promise<void>
 
-export function SaveAppRoute(
-  arg1: main.AppRoute,
-): Promise<main.AppRoutingSettings>
-
 export function SaveCustomProxy(
   arg1: main.CustomProxy,
   arg2: string,
 ): Promise<main.AppRoutingSettings>
+
+export function SaveRoute(arg1: main.Route): Promise<main.AppRoutingSettings>
 
 export function SelectProxyGroup(arg1: string): Promise<main.AppState>
 
@@ -261,6 +271,11 @@ export function SetProxyNode(arg1: string, arg2: string): Promise<main.AppState>
 export function SetRealitySettings(
   arg1: main.RealitySettings,
 ): Promise<main.DesktopPrefs>
+
+export function SetRouteEnabled(
+  arg1: string,
+  arg2: boolean,
+): Promise<main.AppRoutingSettings>
 
 export function SetTrafficMode(arg1: string): Promise<main.AppState>
 

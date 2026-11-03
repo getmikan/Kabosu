@@ -67,16 +67,17 @@ export function KillSwitchCard({
         : null
 
   return (
-    <section className="stCard stKillSwitch" data-active={state?.active || undefined}>
-      <div className="stKillHead">
-        <span className="stKillIcon" aria-hidden>
+    <section
+      className="stCard stKillSwitch"
+      data-active={state?.active || undefined}
+    >
+      <h3 className="stCardTitle">
+        <span className="stIcon" aria-hidden>
           <MaterialSymbol name="shield" />
         </span>
-        <div>
-          <strong>{t('settings.killSwitch.title')}</strong>
-          <p>{t('settings.killSwitch.description')}</p>
-        </div>
-      </div>
+        {t('settings.killSwitch.title')}
+      </h3>
+      <p className="stCardLead">{t('settings.killSwitch.description')}</p>
       <SwitchRow
         label={t('settings.killSwitch.enable')}
         checked={enabled}

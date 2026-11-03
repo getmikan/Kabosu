@@ -14,7 +14,10 @@ import {
   useRef,
 } from 'react'
 
-import { MaterialSymbol, type MaterialSymbolName } from '../components/MaterialSymbol'
+import {
+  MaterialSymbol,
+  type MaterialSymbolName,
+} from '../components/MaterialSymbol'
 
 import { useElementEvent } from './useElementEvent'
 
@@ -188,7 +191,7 @@ export function Segmented<T extends string>({
           disabled={o.disabled || undefined}
           title={o.title}
           role="radio"
-          aria-checked={o.value === value}
+          aria-checked={o.value === value ? 'true' : 'false'}
           onClick={() => {
             if (o.value !== value && !o.disabled) onChange(o.value)
           }}
@@ -326,7 +329,11 @@ export function SwitchRow({
   )
 }
 
-export type SelectOption = { value: string; label: ReactNode; disabled?: boolean }
+export type SelectOption = {
+  value: string
+  label: ReactNode
+  disabled?: boolean
+}
 
 export function Select({
   value,
@@ -449,6 +456,23 @@ export function TextField({
 }) {
   const id = useId()
   const localRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
+  const fieldRef = useRef<
+    HTMLElement & {
+      updateComplete?: Promise<unknown>
+      notifyControlStateChange?: (checkValidity?: boolean) => void
+    }
+  >(null)
+  // The field shows its error slot only while the control is invalid. Its own
+  // `error` property does not get there: it applies the text it knew before
+  // this render, which leaves the control valid. So validity is set here.
+  const errorText = error ? (typeof error === 'string' ? error : ' ') : ''
+  useEffect(() => {
+    const field = fieldRef.current
+    localRef.current?.setCustomValidity(errorText)
+    void field?.updateComplete?.then(() =>
+      field.notifyControlStateChange?.(true),
+    )
+  }, [errorText])
   useImperativeHandle(handleRef, () => ({
     focus: () => localRef.current?.focus(),
     select: () => localRef.current?.select(),
@@ -477,9 +501,9 @@ export function TextField({
   }
   return (
     <m3e-form-field
+      ref={fieldRef}
       className={['m3Field', className].filter(Boolean).join(' ')}
       variant={variant}
-      error={error ? true : undefined}
       hide-subscript={error || hint ? undefined : 'always'}
     >
       {label ? (
@@ -539,7 +563,9 @@ export function Dialog({
   return (
     <m3e-dialog
       ref={ref}
-      className={[wide ? 'm3DialogWide' : '', className].filter(Boolean).join(' ')}
+      className={[wide ? 'm3DialogWide' : '', className]
+        .filter(Boolean)
+        .join(' ')}
       dismissible={dismissible || undefined}
       disable-close={disableClose || undefined}
     >
@@ -698,13 +724,24 @@ export function Shape({
   children?: ReactNode
 }) {
   return (
-    <m3e-shape className={className} style={style} name={name} aria-hidden="true">
+    <m3e-shape
+      className={className}
+      style={style}
+      name={name}
+      aria-hidden="true"
+    >
       {children}
     </m3e-shape>
   )
 }
 
-export function Divider({ inset, vertical }: { inset?: boolean; vertical?: boolean }) {
+export function Divider({
+  inset,
+  vertical,
+}: {
+  inset?: boolean
+  vertical?: boolean
+}) {
   return (
     <m3e-divider inset={inset || undefined} vertical={vertical || undefined} />
   )
@@ -720,7 +757,12 @@ export function Skeleton({
   style?: CSSProperties
 }) {
   return (
-    <m3e-skeleton className={className} shape={shape} animation="wave" style={style}>
+    <m3e-skeleton
+      className={className}
+      shape={shape}
+      animation="wave"
+      style={style}
+    >
       <div style={{ width: '100%', height: '100%' }} />
     </m3e-skeleton>
   )
@@ -750,7 +792,10 @@ export function Expansion({
       ref.current.open = open
   }, [open])
   return (
-    <m3e-expansion-panel ref={ref} className={['m3Expansion', className].filter(Boolean).join(' ')}>
+    <m3e-expansion-panel
+      ref={ref}
+      className={['m3Expansion', className].filter(Boolean).join(' ')}
+    >
       <span slot="header" className="m3ExpansionHeader">
         {icon ? (
           <span className="m3Icon">
@@ -826,7 +871,10 @@ export function List({
   className?: string
 }) {
   return (
-    <m3e-list className={className} variant={segmented ? 'segmented' : 'standard'}>
+    <m3e-list
+      className={className}
+      variant={segmented ? 'segmented' : 'standard'}
+    >
       {children}
     </m3e-list>
   )

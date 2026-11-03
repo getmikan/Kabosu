@@ -20,6 +20,17 @@
   align-items: center;
   gap: 8px;
 }
+.ruRoutesNote {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+}
 .ruBadge {
   display: inline-grid;
   place-items: center;

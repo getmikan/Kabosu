@@ -1,14 +1,17 @@
 /**
- * Per-app routing: the user's own SOCKS5/HTTP proxies and a route per
- * application.
+ * Routes: the user's own proxies, and which apps and sites go where.
  */
 export {
   CheckCustomProxies,
-  DeleteAppRoute,
   DeleteCustomProxy,
+  DeleteRoute,
   GetAppRouting,
+  GetRouteCatalog,
+  ImportProxies,
   ListRunningApps,
+  MoveRoute,
   PickAppExecutable,
-  SaveAppRoute,
   SaveCustomProxy,
+  SaveRoute,
+  SetRouteEnabled,
 } from '../../wailsjs/go/main/App'

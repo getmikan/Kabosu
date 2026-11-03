@@ -2,6 +2,9 @@
 .stPage {
   padding-bottom: 8px;
 }
+.stTabs {
+  align-self: flex-start;
+}
 .stGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -29,23 +32,42 @@
   }
 }
 
-/* Cards and expandable sections */
+/* Sections: one open card each, nothing collapses */
 .stCard {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   padding: 20px;
   border-radius: var(--radius-xl);
   background: var(--pane);
+}
+.stCard .m3SwitchRow {
+  min-height: 44px;
+  padding: 2px 0;
+}
+.stCardHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stCardHead .stCardTitle {
+  flex: 1;
+  min-width: 0;
 }
 .stCardTitle {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 0 0 4px;
+  margin: 0;
   font-size: 16px;
   line-height: 24px;
   font-weight: 600;
+}
+.stCardLead {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--on-surface-variant);
 }
 .stIcon {
   display: grid;
@@ -64,25 +86,6 @@
   width: 20px;
   height: 20px;
 }
-.stSection {
-  --m3e-expansion-panel-container-color: var(--pane);
-}
-.stNested {
-  --m3e-expansion-panel-container-color: var(--surface-container-high);
-  --m3e-expansion-panel-shape: var(--radius-lg);
-  border-radius: var(--radius-lg);
-  margin-top: 8px;
-}
-.stBody {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 4px 4px 12px;
-}
-.stBody .m3SwitchRow {
-  min-height: 48px;
-  padding: 4px 0;
-}
 .stHint {
   margin: 0;
   font-size: 12px;
@@ -93,6 +96,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: 4px;
 }
 .stDanger {
   --m3e-button-outlined-label-text-color: var(--error);
@@ -125,14 +129,14 @@
 .stSwatches {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 4px;
 }
 .stSwatch {
   position: relative;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -141,7 +145,7 @@
   transition: scale var(--dur-base) var(--ease-spring);
 }
 .stSwatch m3e-shape {
-  --m3e-shape-size: 40px;
+  --m3e-shape-size: 36px;
   --m3e-shape-transition: 500ms var(--ease-spring);
   transition: rotate 600ms var(--ease-spring);
 }
@@ -237,6 +241,7 @@
 /* Alerts, notes, banner */
 .stAlert {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
@@ -257,7 +262,7 @@
 }
 .stAlertBody {
   display: flex;
-  flex: 1;
+  flex: 1 1 240px;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
@@ -302,12 +307,13 @@
 /* Info */
 .stKpiGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 8px;
 }
 .stKpi {
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 2px;
   min-width: 0;
   padding: 8px 12px;
@@ -337,6 +343,8 @@
   margin: 0;
   padding: 12px 16px;
   overflow: auto;
+  border-radius: var(--radius-md);
+  background: var(--surface-container-high);
   font-family: inherit;
   font-size: 12px;
   line-height: 16px;
@@ -373,37 +381,7 @@
 .stKillSwitch[data-active] {
   background: color-mix(in srgb, var(--primary-container) 80%, transparent);
 }
-.stKillHead {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 4px;
-}
-.stKillHead strong {
-  font-size: 16px;
-  line-height: 24px;
-}
-.stKillHead p {
-  margin: 2px 0 0;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--on-surface-variant);
-}
-.stKillIcon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border-radius: var(--radius-md);
-  background: var(--primary);
-  color: var(--on-primary);
-}
-.stKillIcon svg {
-  width: 22px;
-  height: 22px;
-}
-.stKillSwitch[data-active] .stKillIcon svg {
+.stKillSwitch[data-active] .stIcon svg {
   animation: livePulse 2.4s var(--ease-standard) infinite;
 }
 .stKillStatus {

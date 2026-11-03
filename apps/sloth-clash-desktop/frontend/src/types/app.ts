@@ -5,7 +5,7 @@ export type Screen =
   | 'profiles'
   | 'connections'
   | 'rules'
-  | 'apps'
+  | 'routes'
   | 'logs'
   | 'devices'
   | 'corp'

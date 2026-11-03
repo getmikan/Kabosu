@@ -83,7 +83,7 @@ func (a *App) runRuntimeSupervisorLoop(ctx context.Context) {
 			a.maybeWindowsSysProxyReconcile()
 			a.refreshEgressGuardStatus()
 			coreFails = a.runCoreHealthWatch(coreFails, &restartInProgress)
-			a.CheckCustomProxies()
+			a.checkCustomProxies(false)
 		}
 	}
 }

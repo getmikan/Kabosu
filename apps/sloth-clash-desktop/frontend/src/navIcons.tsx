@@ -14,8 +14,8 @@ export function IconProxies(props: Props) {
 export function IconRules(props: Props) {
   return <MaterialSymbol {...props} name="rules" />
 }
-export function IconApps(props: Props) {
-  return <MaterialSymbol {...props} name="apps" />
+export function IconRoutes(props: Props) {
+  return <MaterialSymbol {...props} name="altRoute" />
 }
 export function IconConnections(props: Props) {
   return <MaterialSymbol {...props} name="connections" />

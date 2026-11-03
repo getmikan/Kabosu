@@ -643,6 +643,10 @@ func applyUserTrafficOverlay(m map[string]any, traffic TrafficSettings) {
 			rawSniffer = map[string]any{}
 		}
 		rawSniffer["enable"] = *traffic.SnifferEnabled
+		// On with nothing to sniff would be off in all but name.
+		if *traffic.SnifferEnabled && !snifferHasTargets(rawSniffer) {
+			addSnifferTargets(rawSniffer)
+		}
 		m["sniffer"] = rawSniffer
 	}
 	if traffic.FindProcessMode != "" {

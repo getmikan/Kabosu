@@ -1,9 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import type { main } from '../api/models'
+import { GetAppRouting } from '../api/routes'
 import { FlagMark } from '../components/FlagMark'
 import { MaterialSymbol } from '../components/MaterialSymbol'
+import { RouteDialog, type RoutePrefill } from '../components/RouteDialog'
 import type { ConnectionsOverview } from '../types/app'
 import {
   Button,
@@ -18,6 +21,12 @@ import {
   extractNodeFlagIso,
   proxyNodeLabelBesideFlag,
 } from '../utils/proxyNames'
+import {
+  baseDomain,
+  parseRouteEntry,
+  type ProxyGroupLike,
+  routableServers,
+} from '../utils/routes'
 
 import '../styles/connections.css'
 
@@ -33,6 +42,7 @@ export function ConnectionsPage({
   onSearchChange,
   onRefresh,
   onCloseAll,
+  proxyGroups,
 }: {
   overview: ConnectionsOverview | null
   filtered: ConnectionRow[]
@@ -41,8 +51,29 @@ export function ConnectionsPage({
   onSearchChange: (next: string) => void
   onRefresh: () => void
   onCloseAll: () => void
+  proxyGroups: ProxyGroupLike[]
 }) {
   const { t } = useTranslation()
+  const [routing, setRouting] = useState<{
+    settings: main.AppRoutingSettings
+    prefill: RoutePrefill
+  } | null>(null)
+  const servers = useMemo(() => routableServers(proxyGroups), [proxyGroups])
+
+  // From a connection to a route for its site; its program is a click away.
+  const routeConnection = async (row: ConnectionRow) => {
+    const meta = row.metadata || {}
+    const host = String(meta.host || meta.destinationIP || '').trim()
+    const site = host ? parseRouteEntry(baseDomain(host)) : null
+    setRouting({
+      settings: await GetAppRouting(),
+      prefill: {
+        sites: site ? [site.value] : [],
+        app: String(meta.process || '').trim() || undefined,
+      },
+    })
+  }
+
   const groups = useMemo(() => {
     const result = new Map<
       string,
@@ -174,6 +205,11 @@ export function ConnectionsPage({
                               ↑ {formatBytesSmart(Number(row.upload || 0))} ↓{' '}
                               {formatBytesSmart(Number(row.download || 0))}
                             </span>
+                            <IconButton
+                              icon="altRoute"
+                              label={t('ui.connections.route')}
+                              onClick={() => void routeConnection(row)}
+                            />
                           </div>
                           <div className="cnRowMeta">
                             <span>{meta.network || meta.type || '—'}</span>
@@ -210,6 +246,18 @@ export function ConnectionsPage({
           <strong>{t('expressive.emptyConnections')}</strong>
           <p>{t('ui.proxies.connectFirst')}</p>
         </div>
+      ) : null}
+      {routing ? (
+        <RouteDialog
+          prefill={routing.prefill}
+          settings={routing.settings}
+          servers={servers}
+          onClose={() => setRouting(null)}
+          onSaved={() => setRouting(null)}
+          onSettingsChange={(settings) =>
+            setRouting((current) => current && { ...current, settings })
+          }
+        />
       ) : null}
     </div>
   )

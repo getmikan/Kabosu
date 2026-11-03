@@ -5,14 +5,7 @@ import { useTranslation } from 'react-i18next'
 import type { main } from '../api/models'
 import { RuleProvidersModal } from '../components/RuleProvidersModal'
 import type { RuleRow } from '../rulesTable'
-import {
-  Button,
-  IconButton,
-  Select,
-  Shape,
-  Switch,
-  TextField,
-} from '../ui/M3'
+import { Button, IconButton, Select, Shape, Switch, TextField } from '../ui/M3'
 import { friendlyErrorMessage } from '../utils/yaml'
 
 import '../styles/rules.css'
@@ -57,6 +50,7 @@ export function RulesPage({
   onPolicyFilterChange,
   ruleToggle,
   onEditRules,
+  onOpenRoutes,
 }: {
   rulesOverview: main.RulesOverview | null
   connectionStatus: string
@@ -82,6 +76,7 @@ export function RulesPage({
   onPolicyFilterChange: (next: string) => void
   ruleToggle: RuleToggleApi
   onEditRules?: () => void
+  onOpenRoutes?: () => void
 }) {
   const { t } = useTranslation()
   const [providersModalOpen, setProvidersModalOpen] = useState(false)
@@ -107,6 +102,14 @@ export function RulesPage({
     <div className="page ruPage">
       <div className="ruHead">
         <h2 className="srOnly">{t('ui.rules.title')}</h2>
+        {onOpenRoutes ? (
+          <p className="muted ruRoutesNote">
+            {t('ui.rules.routesNote')}
+            <Button variant="text" size="extra-small" onClick={onOpenRoutes}>
+              {t('ui.rules.routesNoteAction')}
+            </Button>
+          </p>
+        ) : null}
         <div className="ruHeadActions">
           {onEditRules ? (
             <IconButton

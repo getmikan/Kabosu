@@ -232,27 +232,13 @@ export namespace main {
       this.secretKey = source['secretKey']
     }
   }
-  export class UIState {
-    isLoading: boolean
-    activeModal?: string
-    activeScreen: string
-
-    static createFrom(source: any = {}) {
-      return new UIState(source)
-    }
-
-    constructor(source: any = {}) {
-      if ('string' === typeof source) source = JSON.parse(source)
-      this.isLoading = source['isLoading']
-      this.activeModal = source['activeModal']
-      this.activeScreen = source['activeScreen']
-    }
-  }
   export class AppRoutingIssue {
     kind: string
     proxy?: string
-    process?: string
+    routeId?: string
+    route?: string
     server?: string
+    site?: string
 
     static createFrom(source: any = {}) {
       return new AppRoutingIssue(source)
@@ -262,15 +248,17 @@ export namespace main {
       if ('string' === typeof source) source = JSON.parse(source)
       this.kind = source['kind']
       this.proxy = source['proxy']
-      this.process = source['process']
+      this.routeId = source['routeId']
+      this.route = source['route']
       this.server = source['server']
+      this.site = source['site']
     }
   }
   export class AppRoutingProxyDown {
     id: string
     name: string
     error: string
-    apps: string[]
+    routes?: string[]
 
     static createFrom(source: any = {}) {
       return new AppRoutingProxyDown(source)
@@ -281,21 +269,67 @@ export namespace main {
       this.id = source['id']
       this.name = source['name']
       this.error = source['error']
-      this.apps = source['apps']
+      this.routes = source['routes']
     }
   }
-  export class AppRoutingState {
-    issues?: AppRoutingIssue[]
-    down?: AppRoutingProxyDown[]
+  export class Route {
+    id: string
+    apps?: string[]
+    sites?: string[]
+    sitesInApps?: boolean
+    disabled?: boolean
+    target: string
 
     static createFrom(source: any = {}) {
-      return new AppRoutingState(source)
+      return new Route(source)
     }
 
     constructor(source: any = {}) {
       if ('string' === typeof source) source = JSON.parse(source)
-      this.issues = this.convertValues(source['issues'], AppRoutingIssue)
-      this.down = this.convertValues(source['down'], AppRoutingProxyDown)
+      this.id = source['id']
+      this.apps = source['apps']
+      this.sites = source['sites']
+      this.sitesInApps = source['sitesInApps']
+      this.disabled = source['disabled']
+      this.target = source['target']
+    }
+  }
+  export class CustomProxy {
+    id: string
+    name: string
+    type: string
+    server: string
+    port: number
+    username?: string
+    viaVpn?: boolean
+
+    static createFrom(source: any = {}) {
+      return new CustomProxy(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.id = source['id']
+      this.name = source['name']
+      this.type = source['type']
+      this.server = source['server']
+      this.port = source['port']
+      this.username = source['username']
+      this.viaVpn = source['viaVpn']
+    }
+  }
+  export class AppRoutingSettings {
+    proxies?: CustomProxy[]
+    routes?: Route[]
+
+    static createFrom(source: any = {}) {
+      return new AppRoutingSettings(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.proxies = this.convertValues(source['proxies'], CustomProxy)
+      this.routes = this.convertValues(source['routes'], Route)
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -316,20 +350,54 @@ export namespace main {
       return a
     }
   }
-  export class KillSwitchState {
-    active: boolean
-    tunBound?: boolean
-    error?: string
+  export class AppRoutingState {
+    issues?: AppRoutingIssue[]
+    down?: AppRoutingProxyDown[]
+    delays?: Record<string, number>
 
     static createFrom(source: any = {}) {
-      return new KillSwitchState(source)
+      return new AppRoutingState(source)
     }
 
     constructor(source: any = {}) {
       if ('string' === typeof source) source = JSON.parse(source)
-      this.active = source['active']
-      this.tunBound = source['tunBound']
-      this.error = source['error']
+      this.issues = this.convertValues(source['issues'], AppRoutingIssue)
+      this.down = this.convertValues(source['down'], AppRoutingProxyDown)
+      this.delays = source['delays']
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
+    }
+  }
+  export class UIState {
+    isLoading: boolean
+    activeModal?: string
+    activeScreen: string
+
+    static createFrom(source: any = {}) {
+      return new UIState(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.isLoading = source['isLoading']
+      this.activeModal = source['activeModal']
+      this.activeScreen = source['activeScreen']
     }
   }
   export class EgressGuardState {
@@ -349,6 +417,22 @@ export namespace main {
       this.interface = source['interface']
       this.turnedOff = source['turnedOff']
       this.gaveUp = source['gaveUp']
+      this.error = source['error']
+    }
+  }
+  export class KillSwitchState {
+    active: boolean
+    tunBound?: boolean
+    error?: string
+
+    static createFrom(source: any = {}) {
+      return new KillSwitchState(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.active = source['active']
+      this.tunBound = source['tunBound']
       this.error = source['error']
     }
   }
@@ -1029,6 +1113,7 @@ export namespace main {
       this.supported = source['supported']
     }
   }
+
   export class UISettings {
     startMinimized?: boolean
     autoConnectOnStartup?: boolean
@@ -1137,78 +1222,6 @@ export namespace main {
       this.mtu = source['mtu']
       this.device = source['device']
       this.forwardingGuard = source['forwardingGuard']
-    }
-  }
-  export class CustomProxy {
-    id: string
-    name: string
-    type: string
-    server: string
-    port: number
-    username?: string
-    viaVpn?: boolean
-
-    static createFrom(source: any = {}) {
-      return new CustomProxy(source)
-    }
-
-    constructor(source: any = {}) {
-      if ('string' === typeof source) source = JSON.parse(source)
-      this.id = source['id']
-      this.name = source['name']
-      this.type = source['type']
-      this.server = source['server']
-      this.port = source['port']
-      this.username = source['username']
-      this.viaVpn = source['viaVpn']
-    }
-  }
-  export class AppRoute {
-    id: string
-    process: string
-    target: string
-
-    static createFrom(source: any = {}) {
-      return new AppRoute(source)
-    }
-
-    constructor(source: any = {}) {
-      if ('string' === typeof source) source = JSON.parse(source)
-      this.id = source['id']
-      this.process = source['process']
-      this.target = source['target']
-    }
-  }
-  export class AppRoutingSettings {
-    proxies?: CustomProxy[]
-    routes?: AppRoute[]
-
-    static createFrom(source: any = {}) {
-      return new AppRoutingSettings(source)
-    }
-
-    constructor(source: any = {}) {
-      if ('string' === typeof source) source = JSON.parse(source)
-      this.proxies = this.convertValues(source['proxies'], CustomProxy)
-      this.routes = this.convertValues(source['routes'], AppRoute)
-    }
-
-    convertValues(a: any, classs: any, asMap: boolean = false): any {
-      if (!a) {
-        return a
-      }
-      if (a.slice && a.map) {
-        return (a as any[]).map((elem) => this.convertValues(elem, classs))
-      } else if ('object' === typeof a) {
-        if (asMap) {
-          for (const key of Object.keys(a)) {
-            a[key] = new classs(a[key])
-          }
-          return a
-        }
-        return new classs(a)
-      }
-      return a
     }
   }
   export class DesktopPrefs {
@@ -1401,6 +1414,55 @@ export namespace main {
     }
   }
 
+  export class ProxyImport {
+    settings: AppRoutingSettings
+    added?: string[]
+    skipped?: string[]
+
+    static createFrom(source: any = {}) {
+      return new ProxyImport(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.settings = this.convertValues(source['settings'], AppRoutingSettings)
+      this.added = source['added']
+      this.skipped = source['skipped']
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
+    }
+  }
+
+  export class RouteCatalog {
+    geosite: string[]
+    geoip: string[]
+
+    static createFrom(source: any = {}) {
+      return new RouteCatalog(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.geosite = source['geosite']
+      this.geoip = source['geoip']
+    }
+  }
   export class RulesOverview {
     controller: string
     reachable: boolean

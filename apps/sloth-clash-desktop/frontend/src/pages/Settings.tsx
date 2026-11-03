@@ -17,7 +17,6 @@ import '../styles/settings.css'
 import type { CompactSettings } from '../types/app'
 import {
   Button,
-  Expansion,
   IconButton,
   Progress,
   Segmented,
@@ -36,6 +35,10 @@ import { friendlyErrorMessage } from '../utils/yaml'
 
 export type ThemeMode = 'dark' | 'light' | 'system'
 export type Lang = 'en' | 'ru' | 'zh'
+type SettingsTab = 'general' | 'connection' | 'profiles' | 'about'
+
+// The open tab survives leaving the screen; a new launch starts on the first.
+let lastTab: SettingsTab = 'general'
 
 // Quick-pick accents next to the free colour picker. Stored as raw hex like
 // any custom accent; the contrast guard still decides what renders per theme.
@@ -52,18 +55,60 @@ const ACCENT_PRESETS = [
 
 function SectionHead({
   icon,
+  action,
   children,
 }: {
   icon: MaterialSymbolName
+  action?: ReactNode
   children: ReactNode
 }) {
   return (
-    <h3 className="stCardTitle">
-      <span className="stIcon" aria-hidden>
-        <MaterialSymbol name={icon} />
-      </span>
-      {children}
-    </h3>
+    <div className="stCardHead">
+      <h3 className="stCardTitle">
+        <span className="stIcon" aria-hidden>
+          <MaterialSymbol name={icon} />
+        </span>
+        {children}
+      </h3>
+      {action}
+    </div>
+  )
+}
+
+// Commits on blur / Enter: clamping per keystroke turned the first digit of
+// "120" into the 5-minute minimum.
+function AutoUpdateIntervalField({
+  minutes,
+  onCommit,
+}: {
+  minutes: number
+  onCommit: (next: number) => void
+}) {
+  const { t } = useTranslation()
+  const [draft, setDraft] = useState(String(minutes))
+  const [lastMinutes, setLastMinutes] = useState(minutes)
+  if (minutes !== lastMinutes) {
+    setLastMinutes(minutes)
+    setDraft(String(minutes))
+  }
+  const commit = () => {
+    const v = parseInt(draft, 10)
+    const next = Number.isNaN(v) ? 360 : Math.max(5, v)
+    setDraft(String(next))
+    if (next !== minutes) onCommit(next)
+  }
+  return (
+    <TextField
+      type="number"
+      label={t('settings.defaultAutoUpdateMinutes')}
+      placeholder="360"
+      value={draft}
+      onChange={setDraft}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+      }}
+    />
   )
 }
 
@@ -112,6 +157,7 @@ function PortLockRow({
     <>
       <SwitchRow
         label={t('settings.lockPort')}
+        description={t('settings.lockPortHint')}
         checked={locked}
         onChange={toggle}
       />
@@ -169,36 +215,33 @@ function RealityCard({
     if (draft.trim() !== saved) onCommit({ clientVersion: draft.trim() })
   }
   return (
-    <Expansion icon="shield" header={t('settings.reality.title')}>
-      <div className="stBody">
-        <Select
-          label={t('settings.reality.mlkem')}
-          value={prefs.mlkem || 'auto'}
-          onChange={(v) => onCommit({ mlkem: v })}
-          options={[
-            { value: 'auto', label: t('settings.reality.mlkemAuto') },
-            { value: 'always', label: t('settings.reality.mlkemAlways') },
-            { value: 'never', label: t('settings.reality.mlkemNever') },
-          ]}
-        />
-        <TextField
-          label={t('settings.reality.clientVersion')}
-          value={draft}
-          placeholder={t('settings.reality.clientVersionPlaceholder')}
-          spellCheck={false}
-          error={
-            invalid ? t('settings.reality.clientVersionInvalid') : undefined
-          }
-          onChange={setDraft}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-          }}
-        />
-        <p className="muted stHint">{t('settings.reality.hint')}</p>
-        <p className="muted stHint">{t('settings.reality.applyHint')}</p>
-      </div>
-    </Expansion>
+    <section className="stCard">
+      <SectionHead icon="key">{t('settings.reality.title')}</SectionHead>
+      <Select
+        label={t('settings.reality.mlkem')}
+        value={prefs.mlkem || 'auto'}
+        onChange={(v) => onCommit({ mlkem: v })}
+        options={[
+          { value: 'auto', label: t('settings.reality.mlkemAuto') },
+          { value: 'always', label: t('settings.reality.mlkemAlways') },
+          { value: 'never', label: t('settings.reality.mlkemNever') },
+        ]}
+      />
+      <TextField
+        label={t('settings.reality.clientVersion')}
+        value={draft}
+        placeholder={t('settings.reality.clientVersionPlaceholder')}
+        spellCheck={false}
+        error={invalid ? t('settings.reality.clientVersionInvalid') : undefined}
+        onChange={setDraft}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+        }}
+      />
+      <p className="muted stHint">{t('settings.reality.hint')}</p>
+      <p className="muted stHint">{t('settings.reality.applyHint')}</p>
+    </section>
   )
 }
 
@@ -456,6 +499,11 @@ export function SettingsPage({
 }) {
   const { t } = useTranslation()
   const coreBuild = useCoreBuild()
+  const [tab, setTab] = useState<SettingsTab>(lastTab)
+  const selectTab = (next: SettingsTab) => {
+    lastTab = next
+    setTab(next)
+  }
   const tristate = (v: boolean | undefined) =>
     v === undefined
       ? t('settings.tun.inherit')
@@ -465,71 +513,106 @@ export function SettingsPage({
   const hasAsset = Boolean(String(updateSnap?.assetDownloadUrl ?? '').trim())
   return (
     <div className="page stPage">
-      <div className="pageToolbar">
-        <h2 className="srOnly">{t('settings.title')}</h2>
-        <span className="spacer" />
-        <IconButton
-          icon={GITHUB_ICON}
-          label={t('settings.openGithubRepo')}
-          onClick={() => onBrowserOpen(APP_REPO_URL)}
-        />
-      </div>
-      <p className="pageLead">{t('settings.lead')}</p>
+      <h2 className="srOnly">{t('settings.title')}</h2>
+      <Segmented<SettingsTab>
+        className="stTabs"
+        ariaLabel={t('settings.title')}
+        value={tab}
+        onChange={selectTab}
+        options={[
+          {
+            value: 'general',
+            label: t('settings.tabs.general'),
+            icon: 'settings',
+          },
+          {
+            value: 'connection',
+            label: t('settings.tabs.connection'),
+            icon: 'proxies',
+          },
+          {
+            value: 'profiles',
+            label: t('settings.tabs.profiles'),
+            icon: 'profiles',
+          },
+          { value: 'about', label: t('settings.tabs.about'), icon: 'info' },
+        ]}
+      />
 
-      <div className="stGrid stagger">
-        <div className="stCol stagger" style={{ '--i': 0 } as CSSProperties}>
-          <KillSwitchCard state={killSwitch} connected={connected} />
-          <section className="stCard">
-            <SectionHead icon="settings">{t('settings.general')}</SectionHead>
-            <SwitchRow
-              label={t('settings.startMinimized')}
-              checked={settings.startMinimized}
-              onChange={(v) => onSetUiPref('startMinimized', v)}
-            />
-            <SwitchRow
-              label={t('settings.launchOnStartup')}
-              checked={settings.launchOnStartup}
-              onChange={onSetLaunchOnStartup}
-            />
-            <SwitchRow
-              label={t('settings.autoConnectOnStartup')}
-              checked={settings.autoConnectOnStartup}
-              onChange={(v) => onSetUiPref('autoConnectOnStartup', v)}
-            />
-            <SwitchRow
-              label={t('settings.closeToTray')}
-              checked={settings.closeToTray}
-              disabled={!trayAvailable}
-              onChange={(v) => onSetUiPref('closeToTray', v)}
-            />
-            <SwitchRow
-              label={t('settings.autoUpdate')}
-              checked={appUpdateEnabled}
-              onChange={onToggleAppUpdate}
-            />
-            <SwitchRow
-              label={t('settings.betaUpdates')}
-              description={t('settings.betaUpdatesHint')}
-              checked={betaUpdates}
-              disabled={betaUpdatesBusy}
-              onChange={onToggleBetaUpdates}
-            />
-            <Select
-              label={t('settings.language')}
-              value={lang}
-              onChange={(v) => onSetLang(v as Lang)}
-              options={[
-                { value: 'en', label: 'English' },
-                { value: 'ru', label: 'Русский' },
-                { value: 'zh', label: '简体中文' },
-              ]}
-            />
-            <Expansion
-              className="stNested"
-              icon="sun"
-              header={t('expressive.appearance')}
+      {tunBanner ? (
+        <div className="stBanner" role="status">
+          <span>{tunBanner}</span>
+          <IconButton
+            icon="close"
+            label={t('common.dismiss')}
+            onClick={onDismissBanner}
+          />
+        </div>
+      ) : null}
+      {error ? (
+        <div className="inlineError">
+          <p>{friendlyErrorMessage(error)}</p>
+        </div>
+      ) : null}
+
+      <div className="stGrid stagger" key={tab}>
+        {tab === 'general' ? (
+          <>
+            <div
+              className="stCol stagger"
+              style={{ '--i': 0 } as CSSProperties}
             >
-              <div className="stBody">
+              <section className="stCard">
+                <SectionHead icon="settings">
+                  {t('settings.general')}
+                </SectionHead>
+                <SwitchRow
+                  label={t('settings.startMinimized')}
+                  checked={settings.startMinimized}
+                  onChange={(v) => onSetUiPref('startMinimized', v)}
+                />
+                <SwitchRow
+                  label={t('settings.launchOnStartup')}
+                  checked={settings.launchOnStartup}
+                  onChange={onSetLaunchOnStartup}
+                />
+                <SwitchRow
+                  label={t('settings.autoConnectOnStartup')}
+                  checked={settings.autoConnectOnStartup}
+                  onChange={(v) => onSetUiPref('autoConnectOnStartup', v)}
+                />
+                <SwitchRow
+                  label={t('settings.closeToTray')}
+                  checked={settings.closeToTray}
+                  disabled={!trayAvailable}
+                  onChange={(v) => onSetUiPref('closeToTray', v)}
+                />
+                <SwitchRow
+                  label={t('settings.corpVpnToggle')}
+                  description={t('settings.corpVpnHint')}
+                  checked={corpVpnEnabled}
+                  onChange={onToggleCorpVpn}
+                />
+                <Select
+                  label={t('settings.language')}
+                  value={lang}
+                  onChange={(v) => onSetLang(v as Lang)}
+                  options={[
+                    { value: 'en', label: 'English' },
+                    { value: 'ru', label: 'Русский' },
+                    { value: 'zh', label: '简体中文' },
+                  ]}
+                />
+              </section>
+            </div>
+            <div
+              className="stCol stagger"
+              style={{ '--i': 1 } as CSSProperties}
+            >
+              <section className="stCard">
+                <SectionHead icon="palette">
+                  {t('expressive.appearance')}
+                </SectionHead>
                 <div className="stField">
                   <span className="stFieldLabel">{t('settings.theme')}</span>
                   <Segmented<ThemeMode>
@@ -581,372 +664,390 @@ export function SettingsPage({
                     <p className="muted stHint">{t('settings.trayIconHint')}</p>
                   </div>
                 ) : null}
-              </div>
-            </Expansion>
-          </section>
+              </section>
+            </div>
+          </>
+        ) : null}
 
-          <Expansion
-            icon="proxies"
-            header={t('settings.connection')}
-            className="stSection"
-          >
-            <div className="stBody">
-              <SwitchRow
-                label={t('settings.smartDns')}
-                checked={smartDns}
-                onChange={onSetSmartDns}
-              />
-              <SwitchRow
-                label={t('settings.ipv6Dns')}
-                checked={dnsIpv6}
-                onChange={onSetDnsIpv6}
-              />
-              <SwitchRow
-                label={t('settings.allowLanBinding')}
-                checked={allowLan}
-                onChange={onSetAllowLan}
-              />
-              <PortLockRow
-                mixedPort={mixedPort}
-                runningMixedPort={runningMixedPort}
-                onSetMixedPort={onSetMixedPort}
-              />
-              <p className="muted stHint">{t('settings.lockPortHint')}</p>
-              <p className="muted stHint">{t('settings.dnsHint')}</p>
-              {serviceInfo?.updateRequired ? (
-                <div className="stAlert" role="alert">
-                  <span className="stAlertIcon" aria-hidden>
-                    <MaterialSymbol name="error" />
-                  </span>
-                  <div className="stAlertBody">
-                    <strong>{t('settings.serviceUpdateTitle')}</strong>
-                    <span>
-                      {t('settings.serviceUpdateBody', {
-                        version: serviceInfo.version || '—',
-                        expected: serviceInfo.expectedVersion,
-                      })}
+        {tab === 'connection' ? (
+          <>
+            <div
+              className="stCol stagger"
+              style={{ '--i': 0 } as CSSProperties}
+            >
+              <KillSwitchCard state={killSwitch} connected={connected} />
+              <section className="stCard">
+                <SectionHead icon="proxies">
+                  {t('settings.connection')}
+                </SectionHead>
+                <SwitchRow
+                  label={t('settings.smartDns')}
+                  checked={smartDns}
+                  onChange={onSetSmartDns}
+                />
+                <SwitchRow
+                  label={t('settings.ipv6Dns')}
+                  checked={dnsIpv6}
+                  onChange={onSetDnsIpv6}
+                />
+                <p className="muted stHint">{t('settings.dnsHint')}</p>
+                <SwitchRow
+                  label={t('settings.allowLanBinding')}
+                  checked={allowLan}
+                  onChange={onSetAllowLan}
+                />
+                <PortLockRow
+                  mixedPort={mixedPort}
+                  runningMixedPort={runningMixedPort}
+                  onSetMixedPort={onSetMixedPort}
+                />
+              </section>
+            </div>
+            <div
+              className="stCol stagger"
+              style={{ '--i': 1 } as CSSProperties}
+            >
+              <section className="stCard">
+                <SectionHead icon="lan">{t('settings.tun.title')}</SectionHead>
+                <p className="muted stHint">{t('settings.tun.hint')}</p>
+                <dl className="stTunSummary">
+                  <div className="stTunItem">
+                    <dt>{t('settings.tun.stackLabel')}</dt>
+                    <dd>{tunStackValue || t('settings.tun.inherit')}</dd>
+                  </div>
+                  <div className="stTunItem">
+                    <dt>{t('settings.tun.autoRouteLabel')}</dt>
+                    <dd>{tristate(tunPrefs.autoRoute)}</dd>
+                  </div>
+                  <div className="stTunItem">
+                    <dt>{t('settings.tun.snifferLabel')}</dt>
+                    <dd>{tristate(trafficPrefs.snifferEnabled)}</dd>
+                  </div>
+                </dl>
+                {serviceInfo?.updateRequired ? (
+                  <div className="stAlert" role="alert">
+                    <span className="stAlertIcon" aria-hidden>
+                      <MaterialSymbol name="error" />
                     </span>
-                    <span className="stHint">
-                      {t('settings.serviceUpdateAdminHint')}
+                    <div className="stAlertBody">
+                      <strong>{t('settings.serviceUpdateTitle')}</strong>
+                      <span>
+                        {t('settings.serviceUpdateBody', {
+                          version: serviceInfo.version || '—',
+                          expected: serviceInfo.expectedVersion,
+                        })}
+                      </span>
+                      <span className="stHint">
+                        {t('settings.serviceUpdateAdminHint')}
+                      </span>
+                    </div>
+                    <Button onClick={onInstallService}>
+                      {t('settings.serviceUpdateAction')}
+                    </Button>
+                  </div>
+                ) : null}
+                <div className="stActions">
+                  <Button variant="tonal" onClick={onShowTunModal}>
+                    {t('settings.tun.configure')}
+                  </Button>
+                  <Button variant="outlined" onClick={onEnsureTun}>
+                    {t('settings.guidedTun')}
+                  </Button>
+                  <Button variant="outlined" onClick={onInstallService}>
+                    {t('settings.installService')}
+                  </Button>
+                </div>
+              </section>
+              <RealityCard prefs={realityPrefs} onCommit={onSetReality} />
+            </div>
+          </>
+        ) : null}
+
+        {tab === 'profiles' ? (
+          <>
+            <div
+              className="stCol stagger"
+              style={{ '--i': 0 } as CSSProperties}
+            >
+              <section className="stCard">
+                <SectionHead icon="profiles">
+                  {t('settings.profilesUpdates')}
+                </SectionHead>
+                <AutoUpdateIntervalField
+                  minutes={settings.defaultAutoUpdateMinutes}
+                  onCommit={(v) => onSetSetting('defaultAutoUpdateMinutes', v)}
+                />
+                <SwitchRow
+                  label={t('settings.reconnectOnManualProfileUpdate')}
+                  checked={settings.reconnectOnManualProfileUpdate}
+                  onChange={(v) =>
+                    onSetSetting('reconnectOnManualProfileUpdate', v)
+                  }
+                />
+                <div className="stActions">
+                  <Button
+                    variant="outlined"
+                    disabled={settingsBusy}
+                    onClick={onApplyDefaultAutoUpdate}
+                  >
+                    {t('settings.applyDefaultsToProfiles')}
+                  </Button>
+                  <Button
+                    variant="tonal"
+                    busy={settingsBusy}
+                    onClick={onRefreshAllSubs}
+                  >
+                    {t('settings.refreshAllSubs')}
+                  </Button>
+                </div>
+              </section>
+            </div>
+            <div
+              className="stCol stagger"
+              style={{ '--i': 1 } as CSSProperties}
+            >
+              <section className="stCard">
+                <SectionHead icon="data">{t('settings.dataDiag')}</SectionHead>
+                <Select
+                  label={t('settings.logLevel')}
+                  value={settings.logLevel}
+                  onChange={(v) =>
+                    onSetSetting('logLevel', v as CompactSettings['logLevel'])
+                  }
+                  options={['error', 'warn', 'info', 'debug'].map((l) => ({
+                    value: l,
+                    label: l,
+                  }))}
+                />
+                <div className="stActions">
+                  <Button
+                    variant="outlined"
+                    busy={settingsBusy}
+                    onClick={onExportDiagnostics}
+                  >
+                    {t('settings.exportDiagnostics')}
+                  </Button>
+                  <Button variant="outlined" onClick={onClearCache}>
+                    {t('settings.clearCache')}
+                  </Button>
+                </div>
+                <div className="stActions">
+                  <Button
+                    variant="outlined"
+                    onClick={() => onOpenResetModal('keep_profiles')}
+                  >
+                    {t('settings.resetAppSettings')}
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    className="stDanger"
+                    onClick={() => onOpenResetModal('with_profiles')}
+                  >
+                    {t('settings.resetRemoveProfiles')}
+                  </Button>
+                </div>
+              </section>
+            </div>
+          </>
+        ) : null}
+
+        {tab === 'about' ? (
+          <>
+            <div
+              className="stCol stagger"
+              style={{ '--i': 0 } as CSSProperties}
+            >
+              <section className="stCard">
+                <SectionHead
+                  icon="info"
+                  action={
+                    <IconButton
+                      icon={GITHUB_ICON}
+                      label={t('settings.openGithubRepo')}
+                      onClick={() => onBrowserOpen(APP_REPO_URL)}
+                    />
+                  }
+                >
+                  {t('settings.info')}
+                </SectionHead>
+                <div className="stKpiGrid">
+                  <div className="stKpi">
+                    <span>{t('settings.coreLabel')}</span>
+                    <strong title={t('settings.coreTitle')}>
+                      {state?.core?.version?.trim() ? state.core.version : '—'}
+                    </strong>
+                  </div>
+                  <div className="stKpi">
+                    <span>{t('settings.appVersionLabel')}</span>
+                    <strong>
+                      {String(updateSnap?.currentVersion ?? '').trim()
+                        ? String(updateSnap.currentVersion)
+                        : ((import.meta.env.VITE_APP_VERSION as
+                            | string
+                            | undefined) ?? 'dev')}
+                    </strong>
+                  </div>
+                  {/* Privileged service version. Previously only visible inside
+                      the "update required" banner, so a healthy install had no
+                      way to show which service is actually running. */}
+                  <div className="stKpi">
+                    <span>{t('settings.serviceVersionLabel')}</span>
+                    <strong title={serviceInfo?.expectedVersion}>
+                      {!serviceInfo?.installed
+                        ? t('settings.serviceNotInstalled')
+                        : serviceInfo?.version?.trim()
+                          ? serviceInfo.version
+                          : '—'}
+                    </strong>
+                  </div>
+                </div>
+                {coreBuild?.source ? (
+                  <p className="small muted stCoreBuild">
+                    <span>
+                      {coreBuild.source === 'citrus'
+                        ? t('settings.coreBuildCitrus', {
+                            version: coreBuild.version,
+                          })
+                        : t('settings.coreBuildLocal', {
+                            version: coreBuild.version,
+                          })}
+                    </span>
+                    <Button
+                      variant="text"
+                      size="extra-small"
+                      onClick={() => onBrowserOpen(coreBuild.patchesUrl)}
+                    >
+                      {t('settings.coreBuildPatches')}
+                    </Button>
+                    <Button
+                      variant="text"
+                      size="extra-small"
+                      onClick={() => onBrowserOpen(coreBuild.docUrl)}
+                    >
+                      {t('settings.coreBuildDoc')}
+                    </Button>
+                  </p>
+                ) : null}
+              </section>
+            </div>
+            <div
+              className="stCol stagger"
+              style={{ '--i': 1 } as CSSProperties}
+            >
+              <section className="stCard">
+                <SectionHead icon="download">
+                  {t('settings.updates')}
+                </SectionHead>
+                <SwitchRow
+                  label={t('settings.autoUpdate')}
+                  checked={appUpdateEnabled}
+                  onChange={onToggleAppUpdate}
+                />
+                <SwitchRow
+                  label={t('settings.betaUpdates')}
+                  description={t('settings.betaUpdatesHint')}
+                  checked={betaUpdates}
+                  disabled={betaUpdatesBusy}
+                  onChange={onToggleBetaUpdates}
+                />
+                <div className="stKpiGrid">
+                  <div className="stKpi">
+                    <span>{t('settings.updateChannelLabel')}</span>
+                    <strong>{updateSnap?.channel ?? 'stable'}</strong>
+                  </div>
+                  <div className="stKpi">
+                    <span>{t('settings.lastCheckedLabel')}</span>
+                    <strong>
+                      {updateSnap?.lastCheckedAt
+                        ? new Date(
+                            (updateSnap.lastCheckedAt as number) * 1000,
+                          ).toLocaleString()
+                        : t('settings.lastCheckedNever')}
+                    </strong>
+                  </div>
+                </div>
+                {updateSnap?.hasUpdate ? (
+                  <p className="stNote" role="status">
+                    <MaterialSymbol name="download" />
+                    {t('settings.updateAvailable', {
+                      version: String(updateSnap.latestVersion ?? ''),
+                    })}
+                  </p>
+                ) : updateSnap?.lastCheckedAt && !updateSnap?.lastError ? (
+                  <p className="small stUpToDate" role="status">
+                    <MaterialSymbol name="check" />
+                    {t('settings.upToDate')}
+                  </p>
+                ) : null}
+                {updateSnap?.lastError ? (
+                  <div className="inlineError">
+                    <p>{String(updateSnap.lastError)}</p>
+                  </div>
+                ) : null}
+                {updateSnap?.hasUpdate && !hasAsset ? (
+                  <p className="muted small">
+                    {t('settings.updatePlatformNote')}
+                  </p>
+                ) : null}
+                {updateSnap?.hasUpdate &&
+                String(updateSnap?.releaseNotes ?? '').trim() ? (
+                  <div className="stField">
+                    <span className="stFieldLabel">
+                      {t('settings.whatsNew')}
+                    </span>
+                    <pre className="stChangelog allowSelect">
+                      {String(updateSnap.releaseNotes)}
+                    </pre>
+                  </div>
+                ) : null}
+                {updateProgress ? (
+                  <div className="stProgress">
+                    <Progress
+                      value={Math.min(100, Math.max(0, updateProgress.pct))}
+                      indeterminate={updateProgress.pct < 0}
+                      ariaLabel={t('settings.updateDownloading', {
+                        pct:
+                          updateProgress.pct >= 0
+                            ? Math.round(updateProgress.pct)
+                            : '…',
+                      })}
+                    />
+                    <span className="muted small">
+                      {updateProgress.pct >= 100
+                        ? t('settings.updateStarting')
+                        : t('settings.updateDownloading', {
+                            pct:
+                              updateProgress.pct >= 0
+                                ? Math.round(updateProgress.pct)
+                                : '…',
+                          })}
                     </span>
                   </div>
-                  <Button onClick={onInstallService}>
-                    {t('settings.serviceUpdateAction')}
-                  </Button>
-                </div>
-              ) : null}
-              <div className="stActions">
-                <Button variant="outlined" onClick={onInstallService}>
-                  {t('settings.installService')}
-                </Button>
-                <Button variant="outlined" onClick={onEnsureTun}>
-                  {t('settings.guidedTun')}
-                </Button>
-              </div>
-            </div>
-          </Expansion>
-
-          <RealityCard prefs={realityPrefs} onCommit={onSetReality} />
-
-          <Expansion
-            icon="shield"
-            header={t('settings.tun.title')}
-            className="stSection"
-          >
-            <div className="stBody">
-              <p className="muted stHint">{t('settings.tun.hint')}</p>
-              <dl className="stTunSummary">
-                <div className="stTunItem">
-                  <dt>{t('settings.tun.stackLabel')}</dt>
-                  <dd>{tunStackValue || t('settings.tun.inherit')}</dd>
-                </div>
-                <div className="stTunItem">
-                  <dt>{t('settings.tun.autoRouteLabel')}</dt>
-                  <dd>{tristate(tunPrefs.autoRoute)}</dd>
-                </div>
-                <div className="stTunItem">
-                  <dt>{t('settings.tun.snifferLabel')}</dt>
-                  <dd>{tristate(trafficPrefs.snifferEnabled)}</dd>
-                </div>
-              </dl>
-              <div className="stActions">
-                <Button variant="tonal" onClick={onShowTunModal}>
-                  {t('settings.tun.configure')}
-                </Button>
-              </div>
-            </div>
-          </Expansion>
-        </div>
-
-        <div className="stCol stagger" style={{ '--i': 1 } as CSSProperties}>
-          <Expansion
-            icon="refresh"
-            header={t('settings.profilesUpdates')}
-            className="stSection"
-          >
-            <div className="stBody">
-              <TextField
-                type="number"
-                label="Default auto-update interval (min)"
-                placeholder="360"
-                value={String(settings.defaultAutoUpdateMinutes)}
-                onChange={(v) =>
-                  onSetSetting(
-                    'defaultAutoUpdateMinutes',
-                    Math.max(5, Number(v || 360)),
-                  )
-                }
-              />
-              <SwitchRow
-                label={t('settings.reconnectOnManualProfileUpdate')}
-                checked={settings.reconnectOnManualProfileUpdate}
-                onChange={(v) =>
-                  onSetSetting('reconnectOnManualProfileUpdate', v)
-                }
-              />
-              <div className="stActions">
-                <Button
-                  variant="outlined"
-                  disabled={settingsBusy}
-                  onClick={onApplyDefaultAutoUpdate}
-                >
-                  {t('settings.applyDefaultsToProfiles')}
-                </Button>
-                <Button
-                  variant="tonal"
-                  busy={settingsBusy}
-                  onClick={onRefreshAllSubs}
-                >
-                  {t('settings.refreshAllSubs')}
-                </Button>
-              </div>
-            </div>
-          </Expansion>
-
-          <Expansion
-            icon="advanced"
-            header={t('settings.dataDiag')}
-            className="stSection"
-          >
-            <div className="stBody">
-              <Select
-                label={t('settings.logLevel')}
-                value={settings.logLevel}
-                onChange={(v) =>
-                  onSetSetting('logLevel', v as CompactSettings['logLevel'])
-                }
-                options={['error', 'warn', 'info', 'debug'].map((l) => ({
-                  value: l,
-                  label: l,
-                }))}
-              />
-              <div className="stActions">
-                <Button
-                  variant="outlined"
-                  busy={settingsBusy}
-                  onClick={onExportDiagnostics}
-                >
-                  {t('settings.exportDiagnostics')}
-                </Button>
-                <Button variant="outlined" onClick={onClearCache}>
-                  {t('settings.clearCache')}
-                </Button>
-              </div>
-              <div className="stActions">
-                <Button
-                  variant="outlined"
-                  onClick={() => onOpenResetModal('keep_profiles')}
-                >
-                  {t('settings.resetAppSettings')}
-                </Button>
-                <Button
-                  variant="outlined"
-                  className="stDanger"
-                  onClick={() => onOpenResetModal('with_profiles')}
-                >
-                  {t('settings.resetRemoveProfiles')}
-                </Button>
-              </div>
-            </div>
-          </Expansion>
-
-          <Expansion
-            icon="devices"
-            header={t('settings.info')}
-            className="stSection"
-          >
-            <div className="stBody">
-              <div className="stKpiGrid">
-                <div className="stKpi">
-                  <span>Core</span>
-                  <strong title={t('settings.coreTitle')}>
-                    {state?.core?.version?.trim() ? state.core.version : '—'}
-                  </strong>
-                </div>
-                <div className="stKpi">
-                  <span>{t('settings.appVersionLabel')}</span>
-                  <strong>
-                    {String(updateSnap?.currentVersion ?? '').trim()
-                      ? String(updateSnap.currentVersion)
-                      : ((import.meta.env.VITE_APP_VERSION as
-                          | string
-                          | undefined) ?? 'dev')}
-                  </strong>
-                </div>
-                <div className="stKpi">
-                  <span>{t('settings.updateChannelLabel')}</span>
-                  <strong>{updateSnap?.channel ?? 'stable'}</strong>
-                </div>
-                {/* Privileged service version. Previously only visible inside
-                    the "update required" banner, so a healthy install had no
-                    way to show which service is actually running. */}
-                <div className="stKpi">
-                  <span>{t('settings.serviceVersionLabel')}</span>
-                  <strong title={serviceInfo?.expectedVersion}>
-                    {!serviceInfo?.installed
-                      ? t('settings.serviceNotInstalled')
-                      : serviceInfo?.version?.trim()
-                        ? serviceInfo.version
-                        : '—'}
-                  </strong>
-                </div>
-                <div className="stKpi">
-                  <span>{t('settings.lastCheckedLabel')}</span>
-                  <strong>
-                    {updateSnap?.lastCheckedAt
-                      ? new Date(
-                          (updateSnap.lastCheckedAt as number) * 1000,
-                        ).toLocaleString()
-                      : 'Never'}
-                  </strong>
-                </div>
-              </div>
-              {coreBuild?.source ? (
-                <p className="small muted stCoreBuild">
-                  <span>
-                    {coreBuild.source === 'citrus'
-                      ? t('settings.coreBuildCitrus', {
-                          version: coreBuild.version,
-                        })
-                      : t('settings.coreBuildLocal', {
-                          version: coreBuild.version,
-                        })}
-                  </span>
-                  <Button
-                    variant="text"
-                    size="extra-small"
-                    onClick={() => onBrowserOpen(coreBuild.patchesUrl)}
-                  >
-                    {t('settings.coreBuildPatches')}
-                  </Button>
-                  <Button
-                    variant="text"
-                    size="extra-small"
-                    onClick={() => onBrowserOpen(coreBuild.docUrl)}
-                  >
-                    {t('settings.coreBuildDoc')}
-                  </Button>
-                </p>
-              ) : null}
-              <SwitchRow
-                label={t('settings.corpVpnToggle')}
-                description={t('settings.corpVpnHint')}
-                checked={corpVpnEnabled}
-                onChange={onToggleCorpVpn}
-              />
-              {updateSnap?.hasUpdate ? (
-                <p className="stNote" role="status">
-                  <MaterialSymbol name="download" />
-                  {t('settings.updateAvailable', {
-                    version: String(updateSnap.latestVersion ?? ''),
-                  })}
-                </p>
-              ) : updateSnap?.lastCheckedAt && !updateSnap?.lastError ? (
-                <p className="small stUpToDate" role="status">
-                  <MaterialSymbol name="check" />
-                  {t('settings.upToDate')}
-                </p>
-              ) : null}
-              {updateSnap?.lastError ? (
-                <div className="inlineError">
-                  <p>{String(updateSnap.lastError)}</p>
-                </div>
-              ) : null}
-              {updateSnap?.hasUpdate && !hasAsset ? (
-                <p className="muted small">
-                  {t('settings.updatePlatformNote')}
-                </p>
-              ) : null}
-              {updateSnap?.hasUpdate &&
-              String(updateSnap?.releaseNotes ?? '').trim() ? (
-                <Expansion className="stNested" header={t('settings.whatsNew')}>
-                  <pre className="stChangelog allowSelect">
-                    {String(updateSnap.releaseNotes)}
-                  </pre>
-                </Expansion>
-              ) : null}
-              {updateProgress ? (
-                <div className="stProgress">
-                  <Progress
-                    value={Math.min(100, Math.max(0, updateProgress.pct))}
-                    indeterminate={updateProgress.pct < 0}
-                    ariaLabel={t('settings.updateDownloading', {
-                      pct:
-                        updateProgress.pct >= 0
-                          ? Math.round(updateProgress.pct)
-                          : '…',
-                    })}
-                  />
-                  <span className="muted small">
-                    {updateProgress.pct >= 100
-                      ? t('settings.updateStarting')
-                      : t('settings.updateDownloading', {
-                          pct:
-                            updateProgress.pct >= 0
-                              ? Math.round(updateProgress.pct)
-                              : '…',
-                        })}
-                  </span>
-                </div>
-              ) : null}
-              <div className="stActions">
-                <Button variant="tonal" onClick={onCheckUpdates}>
-                  {t('settings.checkUpdates')}
-                </Button>
-                {updateSnap?.hasUpdate && hasAsset ? (
-                  <Button
-                    busy={Boolean(updateProgress)}
-                    onClick={onApplyUpdate}
-                  >
-                    {t('settings.downloadInstaller')}
-                  </Button>
                 ) : null}
-                <Button
-                  variant="outlined"
-                  onClick={() => onBrowserOpen(APP_DOWNLOADS_URL)}
-                >
-                  {t('settings.openReleasePage')}
-                </Button>
-              </div>
+                <div className="stActions">
+                  <Button variant="tonal" onClick={onCheckUpdates}>
+                    {t('settings.checkUpdates')}
+                  </Button>
+                  {updateSnap?.hasUpdate && hasAsset ? (
+                    <Button
+                      busy={Boolean(updateProgress)}
+                      onClick={onApplyUpdate}
+                    >
+                      {t('settings.downloadInstaller')}
+                    </Button>
+                  ) : null}
+                  <Button
+                    variant="outlined"
+                    onClick={() => onBrowserOpen(APP_DOWNLOADS_URL)}
+                  >
+                    {t('settings.openReleasePage')}
+                  </Button>
+                </div>
+              </section>
             </div>
-          </Expansion>
-        </div>
+          </>
+        ) : null}
       </div>
-      {tunBanner ? (
-        <div className="stBanner" role="status">
-          <span>{tunBanner}</span>
-          <IconButton
-            icon="close"
-            label={t('common.dismiss')}
-            onClick={onDismissBanner}
-          />
-        </div>
-      ) : null}
-      {error ? (
-        <div className="inlineError">
-          <p>{friendlyErrorMessage(error)}</p>
-        </div>
-      ) : null}
     </div>
   )
 }
