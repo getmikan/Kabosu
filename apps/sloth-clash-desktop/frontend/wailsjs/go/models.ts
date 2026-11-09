@@ -1,4 +1,18 @@
 export namespace companion {
+  export class ActionView {
+    id: string
+    label: string
+
+    static createFrom(source: any = {}) {
+      return new ActionView(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.id = source['id']
+      this.label = source['label']
+    }
+  }
   export class AgentInfo {
     deviceId: string
     name: string
@@ -29,6 +43,115 @@ export namespace companion {
       this.supported = source['supported']
     }
   }
+  export class ConnectionView {
+    id: string
+    host: string
+    network: string
+    process: string
+    rule: string
+    chains: string[]
+    upload: number
+    download: number
+    start: number
+
+    static createFrom(source: any = {}) {
+      return new ConnectionView(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.id = source['id']
+      this.host = source['host']
+      this.network = source['network']
+      this.process = source['process']
+      this.rule = source['rule']
+      this.chains = source['chains']
+      this.upload = source['upload']
+      this.download = source['download']
+      this.start = source['start']
+    }
+  }
+  export class ConnectionsView {
+    uploadTotal: number
+    downloadTotal: number
+    connections: ConnectionView[]
+
+    static createFrom(source: any = {}) {
+      return new ConnectionsView(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.uploadTotal = source['uploadTotal']
+      this.downloadTotal = source['downloadTotal']
+      this.connections = this.convertValues(
+        source['connections'],
+        ConnectionView,
+      )
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
+    }
+  }
+  export class DelayView {
+    name: string
+    delay: number
+
+    static createFrom(source: any = {}) {
+      return new DelayView(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.name = source['name']
+      this.delay = source['delay']
+    }
+  }
+  export class LogLineView {
+    time: number
+    level: string
+    msg: string
+
+    static createFrom(source: any = {}) {
+      return new LogLineView(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.time = source['time']
+      this.level = source['level']
+      this.msg = source['msg']
+    }
+  }
+  export class ModeView {
+    mode: string
+    modes: string[]
+
+    static createFrom(source: any = {}) {
+      return new ModeView(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.mode = source['mode']
+      this.modes = source['modes']
+    }
+  }
   export class PowerResult {
     ok: boolean
     power: string
@@ -43,6 +166,245 @@ export namespace companion {
       this.power = source['power']
     }
   }
+  export class UsageView {
+    upload: number
+    download: number
+    total: number
+    expire: number
+
+    static createFrom(source: any = {}) {
+      return new UsageView(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.upload = source['upload']
+      this.download = source['download']
+      this.total = source['total']
+      this.expire = source['expire']
+    }
+  }
+  export class ProfileView {
+    id: string
+    name: string
+    type: string
+    updatedAt: number
+    usage?: UsageView
+
+    static createFrom(source: any = {}) {
+      return new ProfileView(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.id = source['id']
+      this.name = source['name']
+      this.type = source['type']
+      this.updatedAt = source['updatedAt']
+      this.usage = this.convertValues(source['usage'], UsageView)
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
+    }
+  }
+  export class ProfilesView {
+    active: string
+    profiles: ProfileView[]
+
+    static createFrom(source: any = {}) {
+      return new ProfilesView(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.active = source['active']
+      this.profiles = this.convertValues(source['profiles'], ProfileView)
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
+    }
+  }
+  export class ProviderView {
+    name: string
+    kind: string
+    vehicle: string
+    count: number
+    updatedAt: number
+    usage?: UsageView
+
+    static createFrom(source: any = {}) {
+      return new ProviderView(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.name = source['name']
+      this.kind = source['kind']
+      this.vehicle = source['vehicle']
+      this.count = source['count']
+      this.updatedAt = source['updatedAt']
+      this.usage = this.convertValues(source['usage'], UsageView)
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
+    }
+  }
+  export class ProxyNodeView {
+    name: string
+    type: string
+    delay: number
+
+    static createFrom(source: any = {}) {
+      return new ProxyNodeView(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.name = source['name']
+      this.type = source['type']
+      this.delay = source['delay']
+    }
+  }
+  export class ProxyGroupView {
+    name: string
+    type: string
+    now: string
+    fixed: string
+    selectable: boolean
+    nodes: ProxyNodeView[]
+
+    static createFrom(source: any = {}) {
+      return new ProxyGroupView(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.name = source['name']
+      this.type = source['type']
+      this.now = source['now']
+      this.fixed = source['fixed']
+      this.selectable = source['selectable']
+      this.nodes = this.convertValues(source['nodes'], ProxyNodeView)
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
+    }
+  }
+
+  export class SelectResult {
+    group: string
+    now: string
+
+    static createFrom(source: any = {}) {
+      return new SelectResult(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.group = source['group']
+      this.now = source['now']
+    }
+  }
+  export class SettingView {
+    key: string
+    type: string
+    value: any
+    options: string[]
+    label: string
+
+    static createFrom(source: any = {}) {
+      return new SettingView(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.key = source['key']
+      this.type = source['type']
+      this.value = source['value']
+      this.options = source['options']
+      this.label = source['label']
+    }
+  }
+  export class SummaryView {
+    mode: string
+    profile: string
+    proxy: string
+    appVersion: string
+    coreVersion: string
+
+    static createFrom(source: any = {}) {
+      return new SummaryView(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.mode = source['mode']
+      this.profile = source['profile']
+      this.proxy = source['proxy']
+      this.appVersion = source['appVersion']
+      this.coreVersion = source['coreVersion']
+    }
+  }
   export class StatusView {
     deviceId: string
     name: string
@@ -50,6 +412,7 @@ export namespace companion {
     ver: number
     power: string
     capabilities: string[]
+    summary?: SummaryView
 
     static createFrom(source: any = {}) {
       return new StatusView(source)
@@ -63,6 +426,44 @@ export namespace companion {
       this.ver = source['ver']
       this.power = source['power']
       this.capabilities = source['capabilities']
+      this.summary = this.convertValues(source['summary'], SummaryView)
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
+    }
+  }
+
+  export class TrafficView {
+    up: number
+    down: number
+    upTotal: number
+    downTotal: number
+
+    static createFrom(source: any = {}) {
+      return new TrafficView(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.up = source['up']
+      this.down = source['down']
+      this.upTotal = source['upTotal']
+      this.downTotal = source['downTotal']
     }
   }
 }

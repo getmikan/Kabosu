@@ -22,9 +22,40 @@ export function CloseAllConnections(): Promise<void>
 
 export function CloseConnections(arg1: Array<string>): Promise<number>
 
+export function CompanionActions(
+  arg1: string,
+): Promise<Array<companion.ActionView>>
+
+export function CompanionCloseConnections(
+  arg1: string,
+  arg2: string,
+): Promise<number>
+
+export function CompanionConnections(
+  arg1: string,
+): Promise<companion.ConnectionsView>
+
+export function CompanionDeleteProfile(
+  arg1: string,
+  arg2: string,
+): Promise<void>
+
 export function CompanionDiscover(): Promise<Array<companion.AgentInfo>>
 
+export function CompanionHealthCheckProvider(
+  arg1: string,
+  arg2: string,
+): Promise<void>
+
 export function CompanionListAgents(): Promise<Array<companion.AgentInfo>>
+
+export function CompanionLogs(
+  arg1: string,
+  arg2: string,
+  arg3: number,
+): Promise<Array<companion.LogLineView>>
+
+export function CompanionMode(arg1: string): Promise<companion.ModeView>
 
 export function CompanionPairByPin(
   arg1: string,
@@ -40,7 +71,42 @@ export function CompanionPower(
   arg2: string,
 ): Promise<companion.PowerResult>
 
+export function CompanionProfiles(arg1: string): Promise<companion.ProfilesView>
+
+export function CompanionProviders(
+  arg1: string,
+): Promise<Array<companion.ProviderView>>
+
+export function CompanionProxies(
+  arg1: string,
+): Promise<Array<companion.ProxyGroupView>>
+
 export function CompanionRename(arg1: string, arg2: string): Promise<void>
+
+export function CompanionRunAction(arg1: string, arg2: string): Promise<void>
+
+export function CompanionSelectProfile(
+  arg1: string,
+  arg2: string,
+): Promise<string>
+
+export function CompanionSelectProxy(
+  arg1: string,
+  arg2: string,
+  arg3: string,
+): Promise<companion.SelectResult>
+
+export function CompanionSetMode(arg1: string, arg2: string): Promise<string>
+
+export function CompanionSetSetting(
+  arg1: string,
+  arg2: string,
+  arg3: any,
+): Promise<companion.SettingView>
+
+export function CompanionSettings(
+  arg1: string,
+): Promise<Array<companion.SettingView>>
 
 export function CompanionShareSubscription(arg1: string): Promise<void>
 
@@ -50,7 +116,35 @@ export function CompanionStatus(arg1: string): Promise<companion.StatusView>
 
 export function CompanionStopDiscovery(): Promise<void>
 
+export function CompanionTestDelay(
+  arg1: string,
+  arg2: string,
+  arg3: string,
+): Promise<Array<companion.DelayView>>
+
+export function CompanionTraffic(arg1: string): Promise<companion.TrafficView>
+
+export function CompanionUnfixProxy(
+  arg1: string,
+  arg2: string,
+): Promise<companion.SelectResult>
+
 export function CompanionUnpair(arg1: string): Promise<void>
+
+export function CompanionUnwatchDevice(arg1: string): Promise<void>
+
+export function CompanionUpdateProfile(
+  arg1: string,
+  arg2: string,
+): Promise<void>
+
+export function CompanionUpdateProvider(
+  arg1: string,
+  arg2: string,
+  arg3: string,
+): Promise<void>
+
+export function CompanionWatchDevice(arg1: string): Promise<void>
 
 export function ConfirmInstallConfigFromLink(
   arg1: string,

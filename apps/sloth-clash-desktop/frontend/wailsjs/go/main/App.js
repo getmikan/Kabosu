@@ -34,12 +34,40 @@ export function CloseConnections(arg1) {
   return window['go']['main']['App']['CloseConnections'](arg1)
 }
 
+export function CompanionActions(arg1) {
+  return window['go']['main']['App']['CompanionActions'](arg1)
+}
+
+export function CompanionCloseConnections(arg1, arg2) {
+  return window['go']['main']['App']['CompanionCloseConnections'](arg1, arg2)
+}
+
+export function CompanionConnections(arg1) {
+  return window['go']['main']['App']['CompanionConnections'](arg1)
+}
+
+export function CompanionDeleteProfile(arg1, arg2) {
+  return window['go']['main']['App']['CompanionDeleteProfile'](arg1, arg2)
+}
+
 export function CompanionDiscover() {
   return window['go']['main']['App']['CompanionDiscover']()
 }
 
+export function CompanionHealthCheckProvider(arg1, arg2) {
+  return window['go']['main']['App']['CompanionHealthCheckProvider'](arg1, arg2)
+}
+
 export function CompanionListAgents() {
   return window['go']['main']['App']['CompanionListAgents']()
+}
+
+export function CompanionLogs(arg1, arg2, arg3) {
+  return window['go']['main']['App']['CompanionLogs'](arg1, arg2, arg3)
+}
+
+export function CompanionMode(arg1) {
+  return window['go']['main']['App']['CompanionMode'](arg1)
 }
 
 export function CompanionPairByPin(arg1, arg2) {
@@ -54,8 +82,44 @@ export function CompanionPower(arg1, arg2) {
   return window['go']['main']['App']['CompanionPower'](arg1, arg2)
 }
 
+export function CompanionProfiles(arg1) {
+  return window['go']['main']['App']['CompanionProfiles'](arg1)
+}
+
+export function CompanionProviders(arg1) {
+  return window['go']['main']['App']['CompanionProviders'](arg1)
+}
+
+export function CompanionProxies(arg1) {
+  return window['go']['main']['App']['CompanionProxies'](arg1)
+}
+
 export function CompanionRename(arg1, arg2) {
   return window['go']['main']['App']['CompanionRename'](arg1, arg2)
+}
+
+export function CompanionRunAction(arg1, arg2) {
+  return window['go']['main']['App']['CompanionRunAction'](arg1, arg2)
+}
+
+export function CompanionSelectProfile(arg1, arg2) {
+  return window['go']['main']['App']['CompanionSelectProfile'](arg1, arg2)
+}
+
+export function CompanionSelectProxy(arg1, arg2, arg3) {
+  return window['go']['main']['App']['CompanionSelectProxy'](arg1, arg2, arg3)
+}
+
+export function CompanionSetMode(arg1, arg2) {
+  return window['go']['main']['App']['CompanionSetMode'](arg1, arg2)
+}
+
+export function CompanionSetSetting(arg1, arg2, arg3) {
+  return window['go']['main']['App']['CompanionSetSetting'](arg1, arg2, arg3)
+}
+
+export function CompanionSettings(arg1) {
+  return window['go']['main']['App']['CompanionSettings'](arg1)
 }
 
 export function CompanionShareSubscription(arg1) {
@@ -74,8 +138,40 @@ export function CompanionStopDiscovery() {
   return window['go']['main']['App']['CompanionStopDiscovery']()
 }
 
+export function CompanionTestDelay(arg1, arg2, arg3) {
+  return window['go']['main']['App']['CompanionTestDelay'](arg1, arg2, arg3)
+}
+
+export function CompanionTraffic(arg1) {
+  return window['go']['main']['App']['CompanionTraffic'](arg1)
+}
+
+export function CompanionUnfixProxy(arg1, arg2) {
+  return window['go']['main']['App']['CompanionUnfixProxy'](arg1, arg2)
+}
+
 export function CompanionUnpair(arg1) {
   return window['go']['main']['App']['CompanionUnpair'](arg1)
+}
+
+export function CompanionUnwatchDevice(arg1) {
+  return window['go']['main']['App']['CompanionUnwatchDevice'](arg1)
+}
+
+export function CompanionUpdateProfile(arg1, arg2) {
+  return window['go']['main']['App']['CompanionUpdateProfile'](arg1, arg2)
+}
+
+export function CompanionUpdateProvider(arg1, arg2, arg3) {
+  return window['go']['main']['App']['CompanionUpdateProvider'](
+    arg1,
+    arg2,
+    arg3,
+  )
+}
+
+export function CompanionWatchDevice(arg1) {
+  return window['go']['main']['App']['CompanionWatchDevice'](arg1)
 }
 
 export function ConfirmInstallConfigFromLink(arg1, arg2) {

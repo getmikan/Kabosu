@@ -138,7 +138,7 @@ export function DevicesPage() {
       setNotice(t('ui.devices.paired'))
     })
 
-  const onPower = (action: 'on' | 'off' | 'toggle') =>
+  const onPower = (action: 'on' | 'off') =>
     run(async () => {
       await CompanionPower(selectedId, action)
       await refreshStatus(selectedId, true)
@@ -165,7 +165,6 @@ export function DevicesPage() {
       setStatus(null)
       setAgents((await CompanionListAgents()) ?? [])
     })
-
 
   return (
     <div className="page dvPage">
@@ -223,10 +222,7 @@ export function DevicesPage() {
               onChange={setPasteStr}
               spellCheck={false}
             />
-            <Button
-              disabled={busy || !pasteStr.trim()}
-              onClick={onPairString}
-            >
+            <Button disabled={busy || !pasteStr.trim()} onClick={onPairString}>
               {t('ui.devices.pairPaste')}
             </Button>
           </div>
@@ -353,13 +349,6 @@ export function DevicesPage() {
                     onClick={() => onPower('off')}
                   >
                     {t('ui.devices.powerOff')}
-                  </Button>
-                  <Button
-                    variant="tonal"
-                    disabled={busy}
-                    onClick={() => onPower('toggle')}
-                  >
-                    {t('ui.devices.powerToggle')}
                   </Button>
                 </div>
                 <div className="dvActions">
