@@ -114,6 +114,8 @@ var canonicalRuntimeKeyOrder = []string{
 	"ss-config",
 	"vmess-config",
 	"tuic-server",
+	// What the users of those server inbounds may reach through DIRECT.
+	"egress-guard",
 	// Routing payload — providers, proxies, groups, rule-providers, rules
 	// at the very bottom because they are the longest blocks.
 	"proxy-providers",
