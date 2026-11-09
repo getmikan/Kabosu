@@ -220,13 +220,7 @@ func fetchSubscriptionPeekHeaders(ctx context.Context, norm, userAgent string) (
 	client := &http.Client{
 		Timeout: 22 * time.Second,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) > 0 && via[0].URL.Scheme == "https" && req.URL.Scheme != "https" {
-				return errors.New("subscription redirect must retain HTTPS")
-			}
-			if len(via) >= 12 {
-				return errors.New("too many redirects")
-			}
-			return nil
+			return checkSubscriptionRedirect(req, via)
 		},
 	}
 

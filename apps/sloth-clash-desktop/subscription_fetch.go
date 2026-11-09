@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -51,13 +50,7 @@ func fetchSubscriptionBody(ctx context.Context, rawURL string, ageKey string) ([
 	client := &http.Client{
 		Timeout: 50 * time.Second,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) > 0 && via[0].URL.Scheme == "https" && req.URL.Scheme != "https" {
-				return errors.New("subscription redirect must retain HTTPS")
-			}
-			if len(via) >= 12 {
-				return errors.New("too many redirects")
-			}
-			return nil
+			return checkSubscriptionRedirect(req, via)
 		},
 	}
 
@@ -125,11 +118,11 @@ func refreshSubscriptionBodyCache(ctx context.Context, dataDir, subURL, ageKey s
 		return nil
 	}
 	body, hdr, err := fetchSubscriptionBody(ctx, subURL, ageKey)
+	if err == nil && len(bytes.TrimSpace(body)) == 0 {
+		err = errEmptySubscriptionBody
+	}
 	if err != nil {
 		return err
-	}
-	if len(bytes.TrimSpace(body)) == 0 {
-		return errors.New("empty subscription body")
 	}
 	writeSubscriptionBodyCache(dataDir, body)
 	persistBrandManifestFromHeaders(dataDir, subURL, hdr)
@@ -194,6 +187,10 @@ func kickBackgroundSubscriptionRefresh(dataDir, subURL, ageKey string) {
 		ctx, cancel := context.WithTimeout(context.Background(), 55*time.Second)
 		defer cancel()
 		err := runSubscriptionFetchOnce(ctx, dataDir, subURL, ageKey)
+		// Report the outcome on the profile (profile_update_status.go):
+		// transient network failures are dropped there, a deterministic one
+		// badges the profile, success clears a stale badge.
+		recordPipelineBodyFetch(dataDir, err)
 		fields := map[string]any{"dataDir": dataDir}
 		if err != nil {
 			fields["error"] = err.Error()
@@ -278,13 +275,12 @@ func tryWriteMergedFullProfileWithScript(
 		if err == nil {
 			persistBrandManifestFromHeaders(dataDir, subURL, hdr)
 		}
-		if err != nil || len(bytes.TrimSpace(b)) == 0 {
-			f := map[string]any{"dataDir": dataDir}
-			if err != nil {
-				f["error"] = err.Error()
-			} else {
-				f["error"] = "empty body"
-			}
+		if err == nil && len(bytes.TrimSpace(b)) == 0 {
+			err = errEmptySubscriptionBody
+		}
+		if err != nil {
+			recordPipelineBodyFetch(dataDir, err)
+			f := map[string]any{"dataDir": dataDir, "error": err.Error()}
 			traceEvent("pipeline.subscription.fetch", "fail", fetchDur, f)
 			return pipelineCacheMissNoNet, nil
 		}
@@ -294,6 +290,7 @@ func tryWriteMergedFullProfileWithScript(
 		})
 		body = b
 		writeSubscriptionBodyCache(dataDir, body)
+		recordPipelineBodyFetch(dataDir, nil)
 	}
 
 	parseStart := time.Now()

@@ -13,9 +13,11 @@ const (
 	profileAutoUpdateTick           = time.Minute
 )
 
-// RefreshProfileSubscription force-refreshes one subscription profile metadata.
-// It updates Subscription-Userinfo (when provider sends it), bumps LastUpdated,
-// and reconnects if this is the active connected profile so runtime config is re-applied.
+// RefreshProfileSubscription force-refreshes one subscription profile: provider
+// metadata (Subscription-Userinfo and friends) and the cached body. Every call
+// is recorded as an attempt (LastUpdateAttempt / LastUpdateError); LastUpdated
+// moves only when the body was actually refreshed. If this is the active
+// connected profile it reconnects so the runtime config is re-applied.
 func (a *App) RefreshProfileSubscription(profileID string) (AppState, error) {
 	return a.refreshProfileSubscription(profileID, true)
 }
@@ -46,27 +48,28 @@ func (a *App) refreshProfileSubscription(profileID string, reconnectActive bool)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 	defer cancel()
-	peek, err := peekSubscription(ctx, target.URL)
-	if err != nil {
-		return a.GetAppState(), err
-	}
+	peek, peekErr := peekSubscription(ctx, target.URL)
 
-	// Also refresh the on-disk subscription body cache. Connect now reads
-	// from this cache synchronously (cache-first policy in
+	// Also refresh the on-disk subscription body cache. Connect reads from
+	// this cache synchronously (cache-first policy in
 	// tryWriteMergedFullProfile), so if we don't update it here the
 	// reconnect triggered below would come up on the OLD body even though
-	// the user just clicked "Refresh subscription". Fetch failure is
-	// tolerated: the existing cache stays in place and peek already told
-	// us the subscription is reachable, so the background kicker will
-	// retry on the next Connect.
+	// the user just clicked "Refresh subscription". A failed fetch leaves the
+	// existing cache in place; it is recorded on the profile (the UI badges
+	// it) and retried by the auto-update schedule.
 	//
 	// Routes through runSubscriptionFetchOnce so an in-flight background
-	// refresh isn't trampled by this explicit click — both callers attach
+	// refresh isn't trampled by this explicit click: both callers attach
 	// to the same singleflight slot per dataDir and share the outcome.
-	if root, derr := slothDataRoot(); derr == nil {
+	var bodyErr error
+	if peekErr != nil {
+		bodyErr = peekErr
+	} else if root, derr := slothDataRoot(); derr != nil {
+		bodyErr = derr
+	} else {
 		dataDir := filepath.Join(root, "runtime", profileID)
 		bodyCtx, bodyCancel := context.WithTimeout(context.Background(), 40*time.Second)
-		_ = runSubscriptionFetchOnce(bodyCtx, dataDir, target.URL, target.AgeSecretKey)
+		bodyErr = runSubscriptionFetchOnce(bodyCtx, dataDir, target.URL, target.AgeSecretKey)
 		bodyCancel()
 	}
 
@@ -80,18 +83,30 @@ func (a *App) refreshProfileSubscription(profileID string, reconnectActive bool)
 			continue
 		}
 		found = true
-		oldPanel := a.profiles[i].Panel
-		a.profiles[i].Panel = peek.Panel
-		if peek.Panel != nil && peek.Panel.UpdateIntervalMinutes > 0 && (a.profiles[i].AutoUpdateIntervalMinutes <= 0 || (oldPanel != nil && oldPanel.UpdateIntervalMinutes == a.profiles[i].AutoUpdateIntervalMinutes)) {
-			a.profiles[i].AutoUpdateIntervalMinutes = peek.Panel.UpdateIntervalMinutes
+		if peekErr == nil {
+			oldPanel := a.profiles[i].Panel
+			a.profiles[i].Panel = peek.Panel
+			if peek.Panel != nil && peek.Panel.UpdateIntervalMinutes > 0 && (a.profiles[i].AutoUpdateIntervalMinutes <= 0 || (oldPanel != nil && oldPanel.UpdateIntervalMinutes == a.profiles[i].AutoUpdateIntervalMinutes)) {
+				if a.profiles[i].AutoUpdateIntervalMinutes <= 0 {
+					// See the legacy note below.
+					a.profiles[i].AutoUpdateEnabled = true
+				}
+				a.profiles[i].AutoUpdateIntervalMinutes = peek.Panel.UpdateIntervalMinutes
+			}
+			a.profiles[i].SubscriptionInfo = strings.TrimSpace(peek.SubscriptionInfo)
+			a.profiles[i].SubscriptionSupportURL = strings.TrimSpace(peek.SubscriptionSupportURL)
+			a.profiles[i].SubscriptionAnnouncement = strings.TrimSpace(peek.SubscriptionAnnouncement)
+			if a.profiles[i].AutoUpdateIntervalMinutes <= 0 {
+				// A legacy profile (saved before the auto-update fields
+				// existed) is treated as enabled by dueProfileIDs only while
+				// its interval is 0; persist that before giving it an
+				// interval, or the first refresh would silently turn its
+				// auto-update off for good.
+				a.profiles[i].AutoUpdateEnabled = true
+				a.profiles[i].AutoUpdateIntervalMinutes = defaultProfileAutoUpdateMinutes
+			}
 		}
-		a.profiles[i].SubscriptionInfo = strings.TrimSpace(peek.SubscriptionInfo)
-		a.profiles[i].SubscriptionSupportURL = strings.TrimSpace(peek.SubscriptionSupportURL)
-		a.profiles[i].SubscriptionAnnouncement = strings.TrimSpace(peek.SubscriptionAnnouncement)
-		if a.profiles[i].AutoUpdateIntervalMinutes <= 0 {
-			a.profiles[i].AutoUpdateIntervalMinutes = defaultProfileAutoUpdateMinutes
-		}
-		a.profiles[i].LastUpdated = now
+		applyProfileUpdateOutcomeLocked(&a.profiles[i], now, bodyErr)
 		activeAndConnected =
 			a.state.Connection.Status == "connected" &&
 				a.state.Profile.ActiveProfileID == profileID
@@ -105,9 +120,17 @@ func (a *App) refreshProfileSubscription(profileID string, reconnectActive bool)
 	if err := a.persistProfilesLocked(); err != nil {
 		return a.state, err
 	}
+	if peekErr != nil {
+		// Returned to the caller as before: the provider is unreachable or
+		// refused the request. The cache is unchanged, so a reconnect would
+		// only reload the old body. Every other body failure is tolerated
+		// here and reaches the UI through LastUpdateError only.
+		a.emitAppStateChanged()
+		return a.state, peekErr
+	}
 
 	// Reconnect without blocking the bridge thread.
-	if reconnectActive && activeAndConnected {
+	if reconnectActive && activeAndConnected && bodyErr == nil {
 		go a.reconnectActiveProfile()
 	}
 	a.emitAppStateChanged()
@@ -166,9 +189,18 @@ func (a *App) startProfileAutoUpdateLoop(ctx context.Context) {
 }
 
 func (a *App) refreshDueProfiles() {
-	now := time.Now().Unix()
+	for _, id := range a.dueProfileIDs(time.Now().Unix()) {
+		_, _ = a.refreshProfileSubscription(id, false)
+	}
+}
+
+// dueProfileIDs lists the subscription profiles whose auto-update interval has
+// elapsed at now, counted from profileRefreshAnchor; a transient failure
+// shortens it (profileRefreshDelaySeconds).
+func (a *App) dueProfileIDs(now int64) []string {
 	dueIDs := make([]string, 0, 4)
 	a.mu.RLock()
+	defer a.mu.RUnlock()
 	for _, p := range a.profiles {
 		if strings.TrimSpace(p.URL) == "" {
 			continue
@@ -185,13 +217,10 @@ func (a *App) refreshDueProfiles() {
 		if interval <= 0 {
 			interval = defaultProfileAutoUpdateMinutes
 		}
-		if p.LastUpdated <= 0 || (now-p.LastUpdated) >= int64(interval)*60 {
+		anchor := profileRefreshAnchor(p)
+		if anchor <= 0 || (now-anchor) >= profileRefreshDelaySeconds(p, interval) {
 			dueIDs = append(dueIDs, p.ID)
 		}
 	}
-	a.mu.RUnlock()
-
-	for _, id := range dueIDs {
-		_, _ = a.refreshProfileSubscription(id, false)
-	}
+	return dueIDs
 }

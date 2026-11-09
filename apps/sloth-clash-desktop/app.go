@@ -138,6 +138,9 @@ func (a *App) startup(ctx context.Context) {
 	a.closeToTray = currentDesktopPrefs().UI.IsCloseToTray()
 	a.mu.Unlock()
 	a.loadProfilesFromDisk()
+	// The generation pipeline reports its own subscription body fetches here
+	// (profile update status, profile_update_status.go).
+	bodyFetchRecorder.Store(a)
 	// Reclaim runtime dirs of profiles deleted in earlier sessions (audit R3).
 	a.pruneOrphanRuntimeDirs()
 	a.refreshServiceStatus()
@@ -1157,6 +1160,7 @@ func (a *App) UpdateProfileInfo(profileID string, displayName string, subscripti
 			}
 			if norm != a.profiles[i].URL {
 				sourceChanged = true
+				resetProfileUpdateStatusLocked(&a.profiles[i])
 				a.profiles[i].Panel = nil
 				a.profiles[i].SubscriptionInfo = ""
 				a.profiles[i].SubscriptionSupportURL = ""
@@ -1235,6 +1239,9 @@ func (a *App) SetProfileAgeSecretKey(profileID string, secretKey string) (AppSta
 			continue
 		}
 		found = true
+		if secretKey != a.profiles[i].AgeSecretKey {
+			resetProfileUpdateStatusLocked(&a.profiles[i])
+		}
 		a.profiles[i].AgeSecretKey = secretKey
 		a.profiles[i].LastUpdated = time.Now().Unix()
 		break

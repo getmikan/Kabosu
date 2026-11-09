@@ -91,6 +91,11 @@ export function ProfilesPage({
           const refreshing = refreshBusyId === profile.id
           const isSub = profile.type === 'subscription'
           const host = profileSubscriptionHost(profile.url || '')
+          const updateError = String(profile.lastUpdateError ?? '').trim()
+          const attemptAgo = formatProfileAgo(
+            Number(profile.lastUpdateAttempt ?? 0),
+            i18n.language,
+          )
           const menu = (x: number, y: number) =>
             onContextMenu({ id: profile.id, name: profile.name, x, y })
           return (
@@ -118,7 +123,9 @@ export function ProfilesPage({
                   <span className="pfTitle">
                     <strong>{profile.name}</strong>
                     <span className="pfSubtitle">
-                      {isSub ? host || t('ui.common.subscription') : t('ui.common.local')}
+                      {isSub
+                        ? host || t('ui.common.subscription')
+                        : t('ui.common.local')}
                     </span>
                   </span>
                 </button>
@@ -137,6 +144,23 @@ export function ProfilesPage({
               </div>
 
               <ProfileUsage profile={profile} />
+
+              {/* No live-region role: every failing card would announce. */}
+              {isSub && updateError ? (
+                <div className="pfUpdateError" title={updateError}>
+                  <MaterialSymbol name="error" />
+                  <span className="pfUpdateErrorText">
+                    <strong>
+                      {attemptAgo
+                        ? t('ui.profiles.updateFailed.titleWithTime', {
+                            ago: attemptAgo,
+                          })
+                        : t('ui.profiles.updateFailed.title')}
+                    </strong>
+                    <span className="pfUpdateErrorDetail">{updateError}</span>
+                  </span>
+                </div>
+              ) : null}
 
               {profile.scriptError ? (
                 <p className="pfScriptError" title={profile.scriptError}>

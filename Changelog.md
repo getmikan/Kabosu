@@ -1,3 +1,10 @@
+## Kabosu desktop `0.2.0` — Unreleased
+
+- **Subscription update status:** a profile whose last subscription update failed now says so on its card, with when it was tried and why (HTTP status, empty or broken body, wrong age key, certificate, network). "Updated X ago" moves only when a new config was really downloaded, not on every attempt. The error never shows the subscription link's path or token, only its host.
+- **Fixed:** a subscription update that failed on the network (for example right after waking from sleep) waited the whole interval, six hours by default; it is now retried after 15 minutes. Certificate errors and redirect loops are not retried sooner: they would fail the same way. A failing profile is no longer retried every minute.
+- **Fixed:** editing the subscription link or the age key clears the old failure at once instead of keeping it until the next update.
+- **Fixed:** profiles created before automatic updates existed stopped updating after their first manual refresh.
+
 ## Kabosu desktop `0.1.1` — 2026-10-23
 
 - **Core:** Citrus updated to dev `c134f2e28dba` (2026-11-09), built with Go 1.26.10. It brings the `desync` outbound, `tls.ca-roots` / `tls.ca-denylist` (refuse certificate chains through state interception CAs), refusal of XDrive `local`/`template` storage from HTTP providers, constant-time password checks, fixes for DNS (DHCP retries, DNSCrypt), Mux.Cool, XHTTP, TUIC, AnyTLS, the GEO updater and TUN start-up, and a warning when Windows turns on forwarding on the TUN egress adapter. The core's hash changed, so the app asks once to reinstall the Kabosu service.
