@@ -126,6 +126,10 @@ export function ForgetCorpVpnCredentials() {
   return window['go']['main']['App']['ForgetCorpVpnCredentials']()
 }
 
+export function ForgetCorpVpnServercert() {
+  return window['go']['main']['App']['ForgetCorpVpnServercert']()
+}
+
 export function GenerateAgeKeyPair(arg1) {
   return window['go']['main']['App']['GenerateAgeKeyPair'](arg1)
 }

@@ -4,14 +4,25 @@ import { useTranslation } from 'react-i18next'
 
 import {
   ForgetCorpVpnCredentials,
+  ForgetCorpVpnServercert,
   GetCorpVpnCredentials,
   GetCorpVpnStatus,
   StartCorpVpn,
   StopCorpVpn,
+  splitCorpError,
   type main,
 } from '../api/corp'
 import { EventsOn } from '../api/runtime'
-import { Button, Card, Chip, Expansion, Shape, SwitchRow, TextField } from '../ui/M3'
+import { CorpCertTrustModal } from '../components/CorpCertTrustModal'
+import {
+  Button,
+  Card,
+  Chip,
+  Expansion,
+  Shape,
+  SwitchRow,
+  TextField,
+} from '../ui/M3'
 
 import '../styles/corp.css'
 
@@ -22,6 +33,21 @@ type Status = main.CorpVpnStatus
 function errText(e: unknown): string {
   const m = (e as { message?: string })?.message
   return String(m ?? e ?? '').trim() || 'unknown error'
+}
+
+// A typed backend error gets a localized headline; the raw detail stays below.
+function CorpError({ raw }: { raw: string }) {
+  const { t } = useTranslation()
+  const { code, detail } = splitCorpError(raw)
+  if (!code) return <p>{detail}</p>
+  return (
+    <>
+      <p>
+        <strong>{t(`corp.err.${code}`)}</strong>
+      </p>
+      {detail ? <p className="small">{detail}</p> : null}
+    </>
+  )
 }
 
 export function CorpVpnPage() {
@@ -37,8 +63,12 @@ export function CorpVpnPage() {
   const [error, setError] = useState('')
   // Remember server + username (never the password) between sessions.
   const [remember, setRemember] = useState(true)
-  // Pending server-cert to trust (first connect against an untrusted gateway).
-  const [pendingCert, setPendingCert] = useState('')
+  // Pending certificate decision (untrusted on first use, or changed since the
+  // pin we trusted). Cleared on reject; the remembered pin is left untouched.
+  const [pendingTrust, setPendingTrust] = useState<Status | null>(null)
+  // A pin is remembered: offer to forget it (reset trust without hand-editing).
+  const [hasSavedPin, setHasSavedPin] = useState(false)
+  const [forgetting, setForgetting] = useState(false)
 
   const refresh = useCallback(() => {
     GetCorpVpnStatus()
@@ -46,8 +76,7 @@ export function CorpVpnPage() {
       .catch(() => {})
   }, [])
 
-  useEffect(() => {
-    refresh()
+  const loadCredentials = useCallback(() => {
     // Pre-fill the saved server + username (password is never stored).
     GetCorpVpnCredentials()
       .then((c) => {
@@ -55,9 +84,15 @@ export function CorpVpnPage() {
         const un = c?.username ?? ''
         if (gw) setGateway((g) => g || gw)
         if (un) setUsername((u) => u || un)
+        setHasSavedPin(!!c?.servercert)
       })
       .catch(() => {})
-  }, [refresh])
+  }, [])
+
+  useEffect(() => {
+    refresh()
+    loadCredentials()
+  }, [refresh, loadCredentials])
 
   // While connected, poll so the log view and status stay live.
   useEffect(() => {
@@ -94,29 +129,44 @@ export function CorpVpnPage() {
         // forgetting them when the box is unticked.
         if (!remember) void ForgetCorpVpnCredentials()
         if (s.needsCertTrust) {
-          // Gateway presented an untrusted cert — surface its fingerprint and
-          // let the user accept it (trust-on-first-use), then reconnect pinned.
-          setPendingCert(s.servercertSha256)
+          // Gateway certificate failed verification (new, or changed since we
+          // trusted it): show it and let the user decide explicitly.
+          setPendingTrust(s)
         } else {
-          setPendingCert('')
+          setPendingTrust(null)
           if (s.connected) setPassword('') // don't keep the secret around once up
         }
       } catch (e) {
+        setPendingTrust(null)
         setError(errText(e))
       } finally {
         setBusy(false)
         setPhase('')
+        loadCredentials()
       }
     },
-    [gateway, username, password, remember],
+    [gateway, username, password, remember, loadCredentials],
   )
+
+  const forgetPin = useCallback(async () => {
+    setForgetting(true)
+    setError('')
+    try {
+      await ForgetCorpVpnServercert()
+    } catch (e) {
+      setError(errText(e))
+    } finally {
+      setForgetting(false)
+      loadCredentials()
+    }
+  }, [loadCredentials])
 
   const disconnect = useCallback(async () => {
     setBusy(true)
     setError('')
     try {
       await StopCorpVpn()
-      setPendingCert('')
+      setPendingTrust(null)
       refresh()
     } catch (e) {
       setError(errText(e))
@@ -166,50 +216,23 @@ export function CorpVpnPage() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
           >
-            <p>{error}</p>
+            <CorpError raw={error} />
           </motion.div>
         ) : null}
       </AnimatePresence>
 
+      <CorpCertTrustModal
+        gateway={gateway}
+        pending={pendingTrust}
+        busy={busy}
+        onReject={() => setPendingTrust(null)}
+        onTrust={(pin) => void connect(pin)}
+      />
+
       <div className="cpGrid">
         <div className="cpMain">
           <AnimatePresence mode="wait" initial={false}>
-            {/* Cert-trust step: shown after a first connect against an untrusted cert. */}
-            {pendingCert ? (
-              <motion.div
-                key="cert"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={SPRING}
-              >
-                <Card variant="filled">
-                  <div className="cpCard">
-                    <h3>{t('corp.certTitle')}</h3>
-                    <p className="muted small">{t('corp.certBody')}</p>
-                    <code className="cpFingerprint allowSelect">
-                      {pendingCert}
-                    </code>
-                    <div className="cpActions">
-                      <Button
-                        disabled={busy}
-                        busy={busy}
-                        onClick={() => void connect(pendingCert)}
-                      >
-                        {t('corp.trustConnect')}
-                      </Button>
-                      <Button
-                        variant="text"
-                        disabled={busy}
-                        onClick={() => setPendingCert('')}
-                      >
-                        {t('corp.cancel')}
-                      </Button>
-                    </div>
-                  </div>
-                </Card>
-              </motion.div>
-            ) : connected ? (
+            {connected ? (
               <motion.div
                 key="connected"
                 initial={{ opacity: 0, y: 12 }}
@@ -229,11 +252,15 @@ export function CorpVpnPage() {
                       </div>
                     </div>
                     {fullTunnel ? (
-                      <p className="inlineWarning">{t('corp.fullTunnelWarn')}</p>
+                      <p className="inlineWarning">
+                        {t('corp.fullTunnelWarn')}
+                      </p>
                     ) : (
                       <>
                         <div className="cpStatusRow">
-                          <span className="muted small">{t('corp.routes')}</span>
+                          <span className="muted small">
+                            {t('corp.routes')}
+                          </span>
                           <div className="cpChips">
                             {(status?.routes ?? []).map((r) => (
                               <Chip key={r}>{r}</Chip>
@@ -308,6 +335,21 @@ export function CorpVpnPage() {
                       checked={remember}
                       onChange={setRemember}
                     />
+                    {hasSavedPin ? (
+                      <div className="cpSavedPin">
+                        <span className="muted small">
+                          {t('corp.cert.saved')}
+                        </span>
+                        <Button
+                          variant="text"
+                          busy={forgetting}
+                          disabled={busy}
+                          onClick={() => void forgetPin()}
+                        >
+                          {t('corp.cert.forget')}
+                        </Button>
+                      </div>
+                    ) : null}
                     <div className="cpActions">
                       <Button
                         type="submit"

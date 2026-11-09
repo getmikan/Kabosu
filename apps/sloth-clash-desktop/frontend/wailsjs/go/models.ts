@@ -1071,6 +1071,44 @@ export namespace main {
     }
   }
 
+  export class CorpVpnCertInfo {
+    host: string
+    subject: string
+    issuer: string
+    notBefore: string
+    notAfter: string
+    sha256Fingerprint: string
+    spkiPin: string
+    chainTrusted: boolean
+    chainError?: string
+    hostnameMatches: boolean
+    hostnameError?: string
+    expired: boolean
+    matchesReported: boolean
+    probeError?: string
+
+    static createFrom(source: any = {}) {
+      return new CorpVpnCertInfo(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.host = source['host']
+      this.subject = source['subject']
+      this.issuer = source['issuer']
+      this.notBefore = source['notBefore']
+      this.notAfter = source['notAfter']
+      this.sha256Fingerprint = source['sha256Fingerprint']
+      this.spkiPin = source['spkiPin']
+      this.chainTrusted = source['chainTrusted']
+      this.chainError = source['chainError']
+      this.hostnameMatches = source['hostnameMatches']
+      this.hostnameError = source['hostnameError']
+      this.expired = source['expired']
+      this.matchesReported = source['matchesReported']
+      this.probeError = source['probeError']
+    }
+  }
   export class CorpVpnCredentials {
     gateway?: string
     username?: string
@@ -1099,6 +1137,10 @@ export namespace main {
     gatewayIp: string
     logTail: string[]
     supported: boolean
+    certError?: string
+    certReason?: string
+    previousServercert?: string
+    certificate?: CorpVpnCertInfo
 
     static createFrom(source: any = {}) {
       return new CorpVpnStatus(source)
@@ -1117,6 +1159,31 @@ export namespace main {
       this.gatewayIp = source['gatewayIp']
       this.logTail = source['logTail']
       this.supported = source['supported']
+      this.certError = source['certError']
+      this.certReason = source['certReason']
+      this.previousServercert = source['previousServercert']
+      this.certificate = this.convertValues(
+        source['certificate'],
+        CorpVpnCertInfo,
+      )
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
     }
   }
 

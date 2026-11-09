@@ -68,6 +68,24 @@
   font-size: 12px;
   word-break: break-all;
 }
+.cpSavedPin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cpCertChecks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.cpCertChecks > span {
+  color: var(--error);
+}
+.cpCertChecks > span[data-ok] {
+  color: var(--on-surface-variant);
+}
 .cpHero {
   display: flex;
   align-items: center;
