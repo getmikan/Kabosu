@@ -1913,17 +1913,16 @@ func (a *App) FetchRulesOverview() RulesOverview {
 	func() {
 		defer resp.Body.Close()
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-			out.LastError = "GET /rules: HTTP " + strconv.Itoa(resp.StatusCode) + " " + strings.TrimSpace(string(b))
+			out.LastError = "GET /rules: HTTP " + strconv.Itoa(resp.StatusCode) + " " + readCoreErrorBody(resp.Body)
 			return
 		}
-		body, rerr := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
+		body, rerr := readRulesOverviewJSON(resp.Body, "/rules")
 		if rerr != nil {
 			out.LastError = "GET /rules: " + rerr.Error()
 			return
 		}
 		out.Reachable = true
-		out.RulesBody = truncateString(string(body), 14000)
+		out.RulesBody = string(body)
 	}()
 
 	if out.LastError != "" {
@@ -1945,11 +1944,11 @@ func (a *App) FetchRulesOverview() RulesOverview {
 	if resp2.StatusCode < 200 || resp2.StatusCode >= 300 {
 		return out
 	}
-	body2, err := io.ReadAll(io.LimitReader(resp2.Body, 256*1024))
+	body2, err := readRulesOverviewJSON(resp2.Body, "/providers/rules")
 	if err != nil {
 		return out
 	}
-	out.RuleProvidersBody = truncateString(string(body2), 10000)
+	out.RuleProvidersBody = string(body2)
 	return out
 }
 

@@ -120,13 +120,14 @@ func (a *App) refreshProfileSubscription(profileID string, reconnectActive bool)
 	if err := a.persistProfilesLocked(); err != nil {
 		return a.state, err
 	}
-	if peekErr != nil {
+	if peekErr != nil || isReadLimitError(bodyErr) {
 		// Returned to the caller as before: the provider is unreachable or
-		// refused the request. The cache is unchanged, so a reconnect would
-		// only reload the old body. Every other body failure is tolerated
-		// here and reaches the UI through LastUpdateError only.
+		// refused the request, or the body is deterministically too large.
+		// The cache is unchanged, so a reconnect would only reload the old
+		// body. Every other body failure is tolerated here and reaches the UI
+		// through LastUpdateError only.
 		a.emitAppStateChanged()
-		return a.state, peekErr
+		return a.state, bodyErr
 	}
 
 	// Reconnect without blocking the bridge thread.

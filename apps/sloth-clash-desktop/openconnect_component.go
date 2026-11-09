@@ -203,9 +203,16 @@ func untarGz(archive []byte, dest string) error {
 			if err != nil {
 				return err
 			}
-			if _, err := io.Copy(f, io.LimitReader(tr, componentMaxArchiveBytes)); err != nil {
+			// One byte past the cap tells an oversized entry (a decompression
+			// bomb) from one exactly at it; it is refused, never truncated.
+			n, err := io.Copy(f, io.LimitReader(tr, componentMaxArchiveBytes+1))
+			if err != nil {
 				_ = f.Close()
 				return err
+			}
+			if n > componentMaxArchiveBytes {
+				_ = f.Close()
+				return fmt.Errorf("component archive entry %q exceeds %d bytes", hdr.Name, componentMaxArchiveBytes)
 			}
 			if err := f.Close(); err != nil {
 				return err

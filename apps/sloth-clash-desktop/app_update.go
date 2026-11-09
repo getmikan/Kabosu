@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -246,6 +245,14 @@ func parseChecksumsFile(body []byte) map[string]string {
 }
 
 // githubGetJSON GETs a GitHub API path under the Kabosu repo into out.
+// GitHub API size caps. A release with a few dozen assets and full notes is
+// tens of KiB, the 30-release list a few MiB; the caps only bound memory. An
+// oversized reply is refused rather than truncated (and then misparsed).
+const (
+	githubReleaseMaxJSONBytes     = 8 << 20
+	githubReleaseListMaxJSONBytes = 32 << 20
+)
+
 func githubGetJSON(path string, out any) error {
 	u := fmt.Sprintf("https://api.github.com/repos/%s/%s/%s", githubOwner, githubRepo, path)
 	req, err := http.NewRequest(http.MethodGet, u, nil)
@@ -259,18 +266,19 @@ func githubGetJSON(path string, out any) error {
 		return err
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 8*1024*1024))
-	if err != nil {
-		return err
-	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		snippet := string(body)
-		if len(snippet) > 200 {
-			snippet = snippet[:200]
+		// Error bodies are only quoted, so a short prefix is all that is read.
+		snippet, err := io.ReadAll(io.LimitReader(resp.Body, 200))
+		if err != nil {
+			return err
 		}
-		return fmt.Errorf("GitHub API %s: %s", resp.Status, strings.TrimSpace(snippet))
+		return fmt.Errorf("GitHub API %s: %s", resp.Status, strings.TrimSpace(string(snippet)))
 	}
-	return json.Unmarshal(body, out)
+	limit := int64(githubReleaseMaxJSONBytes)
+	if strings.HasPrefix(path, "releases?") {
+		limit = githubReleaseListMaxJSONBytes
+	}
+	return decodeBoundedJSON(resp.Body, "GitHub API", limit, out)
 }
 
 // fetchReleaseAssets returns the asset list of the release tagged tag — the
@@ -286,7 +294,8 @@ func fetchReleaseAssets(tag string) ([]githubAsset, error) {
 	return rel.Assets, nil
 }
 
-// downloadAssetBytes fetches a (small) release asset into memory.
+// downloadAssetBytes fetches a (small) release asset into memory, refusing one
+// larger than limit instead of truncating it.
 func downloadAssetBytes(url string, limit int64) ([]byte, error) {
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
@@ -301,7 +310,7 @@ func downloadAssetBytes(url string, limit int64) ([]byte, error) {
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("download failed: %s", resp.Status)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, limit))
+	return readBounded(resp.Body, "release asset", limit)
 }
 
 // pickSignatureAsset locates the minisign signature published for the checksums

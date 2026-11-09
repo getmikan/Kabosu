@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -141,4 +142,38 @@ func TestUntarGzRejectsPathTraversal(t *testing.T) {
 	if err := untarGz(buf.Bytes(), t.TempDir()); err == nil {
 		t.Fatal("expected zip-slip rejection for a ../ entry")
 	}
+}
+
+// An entry past the per-file cap (a decompression bomb inside a small
+// archive) is refused instead of being written cut short.
+func TestUntarGzRefusesOversizedEntry(t *testing.T) {
+	build := func(size int64) []byte {
+		var buf bytes.Buffer
+		gz := gzip.NewWriter(&buf)
+		tw := tar.NewWriter(gz)
+		if err := tw.WriteHeader(&tar.Header{Name: "bomb", Mode: 0o644, Size: size, Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.CopyN(tw, zeroReader{}, size); err != nil {
+			t.Fatal(err)
+		}
+		_ = tw.Close()
+		_ = gz.Close()
+		return buf.Bytes()
+	}
+	dir := t.TempDir()
+	if err := untarGz(build(componentMaxArchiveBytes), dir); err != nil {
+		t.Fatalf("entry at the cap: %v", err)
+	}
+	err := untarGz(build(componentMaxArchiveBytes+1), t.TempDir())
+	if err == nil || !strings.Contains(err.Error(), "exceeds") {
+		t.Fatalf("oversized entry: %v", err)
+	}
+}
+
+type zeroReader struct{}
+
+func (zeroReader) Read(p []byte) (int, error) {
+	clear(p)
+	return len(p), nil
 }

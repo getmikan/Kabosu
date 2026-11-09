@@ -4,6 +4,8 @@
 - **Fixed:** a subscription update that failed on the network (for example right after waking from sleep) waited the whole interval, six hours by default; it is now retried after 15 minutes. Certificate errors and redirect loops are not retried sooner: they would fail the same way. A failing profile is no longer retried every minute.
 - **Fixed:** editing the subscription link or the age key clears the old failure at once instead of keeping it until the next update.
 - **Fixed:** profiles created before automatic updates existed stopped updating after their first manual refresh.
+- **Fixed:** large subscriptions lost servers, groups and rules without a word. A subscription over 6 MiB (about 7 000 servers) was cut off and the rest still loaded. The limit is now 32 MiB, and a bigger subscription is refused with a clear error, keeping the last good copy, instead of loading half of it.
+- **Fixed:** the Rules screen showed an empty table for profiles with more than a few hundred rules, and Connections, Proxies and delay tests could fail with "unexpected end of JSON input" on big setups. Answers from the core, the Kabosu service and GitHub are no longer cut at a size limit: the limits are raised to sizes a real setup reaches (32 MiB of connections, 48 MiB of proxies) and anything larger is reported as an error. The update checksums and signature are refused if oversized, never checked cut short.
 
 ## Kabosu desktop `0.1.1` — 2026-10-23
 

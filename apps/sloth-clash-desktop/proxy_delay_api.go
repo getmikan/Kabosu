@@ -2,9 +2,7 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -43,7 +41,7 @@ func (a *App) TestProxyDelay(name string) (int, error) {
 	var out struct {
 		Delay int `json:"delay"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out); err != nil {
+	if err := decodeBoundedJSON(resp.Body, "GET /proxies/delay", coreDelayMaxJSONBytes, &out); err != nil {
 		return 0, err
 	}
 	if out.Delay <= 0 {
@@ -98,7 +96,7 @@ func (a *App) TestProxyGroupDelay(name string) (map[string]int, error) {
 		TestURL        string `json:"testUrl"`
 		ExpectedStatus string `json:"expectedStatus"`
 	}
-	decodeErr := json.NewDecoder(io.LimitReader(meta.Body, 1<<20)).Decode(&group)
+	decodeErr := decodeBoundedJSON(meta.Body, "GET /group", coreDefaultMaxJSONBytes, &group)
 	meta.Body.Close()
 	if meta.StatusCode < 200 || meta.StatusCode >= 300 {
 		return nil, errors.New("group metadata failed: HTTP " + meta.Status)
@@ -130,7 +128,7 @@ func (a *App) TestProxyGroupDelay(name string) (map[string]int, error) {
 		return nil, errors.New("group delay failed: HTTP " + resp.Status)
 	}
 	var out map[string]int
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out); err != nil {
+	if err := decodeBoundedJSON(resp.Body, "GET /group/delay", coreDefaultMaxJSONBytes, &out); err != nil {
 		return nil, err
 	}
 	if out == nil {

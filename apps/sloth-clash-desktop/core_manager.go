@@ -1014,12 +1014,12 @@ func (a *App) coreGetJSON(ctx context.Context, path string, out any) error {
 		return err
 	}
 	defer resp.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, readCoreErrorBody(resp.Body))
+	}
+	b, err := readCoreJSONBody(resp.Body, http.MethodGet, path)
 	if err != nil {
 		return err
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
 	}
 	return json.Unmarshal(b, out)
 }
@@ -1093,12 +1093,12 @@ func fetchVersionAt(listen, secret string) (string, error) {
 		return "", err
 	}
 	defer resp.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("HTTP %d: %s", resp.StatusCode, readCoreErrorBody(resp.Body))
+	}
+	b, err := readCoreJSONBody(resp.Body, http.MethodGet, "/version")
 	if err != nil {
 		return "", err
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
 	}
 	var v struct {
 		Version string `json:"version"`
@@ -1693,12 +1693,12 @@ func pullProxyGroupsFromCore(listen, secret string) ([]ProxyGroup, error) {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("GET /proxies: HTTP %d %s", resp.StatusCode, readCoreErrorBody(resp.Body))
+	}
+	b, err := readCoreJSONBody(resp.Body, http.MethodGet, "/proxies")
 	if err != nil {
 		return nil, err
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("GET /proxies: HTTP %d %s", resp.StatusCode, strings.TrimSpace(string(b)))
 	}
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return nil, err
@@ -1794,9 +1794,12 @@ func getCoreModeAt(ctx context.Context, listen, secret string) (string, error) {
 		return "", err
 	}
 	defer resp.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(resp.Body, 32*1024))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", fmt.Errorf("GET /configs: HTTP %d %s", resp.StatusCode, strings.TrimSpace(string(b)))
+		return "", fmt.Errorf("GET /configs: HTTP %d %s", resp.StatusCode, readCoreErrorBody(resp.Body))
+	}
+	b, err := readCoreJSONBody(resp.Body, http.MethodGet, "/configs")
+	if err != nil {
+		return "", err
 	}
 	var out struct {
 		Mode string `json:"mode"`
@@ -1927,6 +1930,8 @@ func (a *App) rulesOverviewFetch(listen, secret string) RulesOverview {
 		out.Controller = "http://" + listen
 	}
 
+	// The frontend parses both bodies as JSON, so they are read whole (bounded,
+	// refused when oversized) and never truncated for display.
 	do := func(path string) ([]byte, int, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
@@ -1935,13 +1940,16 @@ func (a *App) rulesOverviewFetch(listen, secret string) RulesOverview {
 			return nil, 0, err
 		}
 		defer resp.Body.Close()
-		b, rerr := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			return []byte(readCoreErrorBody(resp.Body)), resp.StatusCode, nil
+		}
+		b, rerr := readRulesOverviewJSON(resp.Body, path)
 		return b, resp.StatusCode, rerr
 	}
 
 	b, code, err := do("/rules")
 	if err != nil {
-		out.LastError = err.Error()
+		out.LastError = "GET /rules: " + err.Error()
 		return out
 	}
 	if code < 200 || code >= 300 {
@@ -1949,12 +1957,12 @@ func (a *App) rulesOverviewFetch(listen, secret string) RulesOverview {
 		return out
 	}
 	out.Reachable = true
-	out.RulesBody = truncateString(string(b), 14000)
+	out.RulesBody = string(b)
 
 	b2, code2, err2 := do("/providers/rules")
 	if err2 != nil || code2 < 200 || code2 >= 300 {
 		return out
 	}
-	out.RuleProvidersBody = truncateString(string(b2), 10000)
+	out.RuleProvidersBody = string(b2)
 	return out
 }
