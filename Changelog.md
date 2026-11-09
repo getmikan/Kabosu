@@ -1,5 +1,6 @@
 ## Kabosu desktop `0.2.0` — Unreleased
 
+- **Connections:** close one connection with the button on its row, or, while a search is on, every connection it found with "Close shown". "Close all" still closes everything.
 - **Subscription update status:** a profile whose last subscription update failed now says so on its card, with when it was tried and why (HTTP status, empty or broken body, wrong age key, certificate, network). "Updated X ago" moves only when a new config was really downloaded, not on every attempt. The error never shows the subscription link's path or token, only its host.
 - **Fixed:** a subscription update that failed on the network (for example right after waking from sleep) waited the whole interval, six hours by default; it is now retried after 15 minutes. Certificate errors and redirect loops are not retried sooner: they would fail the same way. A failing profile is no longer retried every minute.
 - **Fixed:** editing the subscription link or the age key clears the old failure at once instead of keeping it until the next update.

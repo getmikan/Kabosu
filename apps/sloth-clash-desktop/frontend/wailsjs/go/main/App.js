@@ -30,6 +30,10 @@ export function CloseAllConnections() {
   return window['go']['main']['App']['CloseAllConnections']()
 }
 
+export function CloseConnections(arg1) {
+  return window['go']['main']['App']['CloseConnections'](arg1)
+}
+
 export function CompanionDiscover() {
   return window['go']['main']['App']['CompanionDiscover']()
 }

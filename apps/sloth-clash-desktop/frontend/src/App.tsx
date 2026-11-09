@@ -200,6 +200,7 @@ function App() {
     busy: connectionsBusy,
     refresh: refreshConnections,
     closeAll: closeAllConnections,
+    closeByIds: closeConnectionsByIds,
   } = useConnectionsOverview(screen === 'connections')
   const { log: serviceLog, refresh: refreshRuntimeLog } = useServiceLog(
     screen === 'logs',
@@ -2447,6 +2448,7 @@ function App() {
                       onSearchChange={setConnectionsSearch}
                       onRefresh={() => void refreshConnections()}
                       onCloseAll={() => run(closeAllConnections)}
+                      onClose={(ids) => run(() => closeConnectionsByIds(ids))}
                       proxyGroups={proxyGroups}
                     />
                   </Suspense>

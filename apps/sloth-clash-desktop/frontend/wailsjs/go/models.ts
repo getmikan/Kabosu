@@ -697,6 +697,9 @@ export namespace main {
     subscriptionSupportUrl?: string
     subscriptionAnnouncement?: string
     lastUpdated?: number
+    lastUpdateAttempt?: number
+    lastUpdateError?: string
+    lastUpdateErrorTransient?: boolean
     autoUpdateEnabled?: boolean
     autoUpdateIntervalMinutes?: number
     mergeTemplate?: string
@@ -728,6 +731,9 @@ export namespace main {
       this.subscriptionSupportUrl = source['subscriptionSupportUrl']
       this.subscriptionAnnouncement = source['subscriptionAnnouncement']
       this.lastUpdated = source['lastUpdated']
+      this.lastUpdateAttempt = source['lastUpdateAttempt']
+      this.lastUpdateError = source['lastUpdateError']
+      this.lastUpdateErrorTransient = source['lastUpdateErrorTransient']
       this.autoUpdateEnabled = source['autoUpdateEnabled']
       this.autoUpdateIntervalMinutes = source['autoUpdateIntervalMinutes']
       this.mergeTemplate = source['mergeTemplate']

@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -171,4 +173,70 @@ func (a *App) CloseAllConnections() error {
 		return errors.New("close all failed: HTTP " + resp.Status)
 	}
 	return nil
+}
+
+// maxCloseConnectionIDs caps one CloseConnections call; the overview itself
+// lists at most 500 rows, so a larger batch is a caller bug.
+const maxCloseConnectionIDs = 500
+
+// maxConnectionIDLen bounds one id. The core mints UUIDs (36 chars); anything
+// much longer is not a connection id.
+const maxConnectionIDLen = 128
+
+// CloseConnections closes the given connections by id (DELETE
+// /connections/{id}) and returns how many the core accepted. Blank and
+// duplicate ids are skipped; the core answers 204 for an id that already went
+// away, so a connection that closed on its own still counts. The error names
+// every id that failed, joined.
+func (a *App) CloseConnections(ids []string) (int, error) {
+	seen := make(map[string]struct{}, len(ids))
+	unique := make([]string, 0, len(ids))
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		if len(id) > maxConnectionIDLen || strings.ContainsFunc(id, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
+			return 0, errors.New("invalid connection id")
+		}
+		seen[id] = struct{}{}
+		unique = append(unique, id)
+	}
+	if len(unique) == 0 {
+		return 0, nil
+	}
+	if len(unique) > maxCloseConnectionIDs {
+		return 0, fmt.Errorf("too many connections to close at once: %d (max %d)", len(unique), maxCloseConnectionIDs)
+	}
+	a.mu.RLock()
+	ep := a.effectiveCoreEndpointLocked()
+	secret := a.coreSecret
+	a.mu.RUnlock()
+	if strings.TrimSpace(ep) == "" {
+		return 0, errors.New("core controller is unavailable")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	closed := 0
+	var failures []error
+	for _, id := range unique {
+		resp, err := coreDoWithEndpoint(ctx, ep, secret, http.MethodDelete, "/connections/"+url.PathEscape(id), nil)
+		if err != nil {
+			failures = append(failures, fmt.Errorf("close %s: %w", id, err))
+			if ctx.Err() != nil {
+				break
+			}
+			continue
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			failures = append(failures, fmt.Errorf("close %s: HTTP %s", id, resp.Status))
+			continue
+		}
+		closed++
+	}
+	return closed, errors.Join(failures...)
 }

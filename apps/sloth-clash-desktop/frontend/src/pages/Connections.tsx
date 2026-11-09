@@ -42,6 +42,7 @@ export function ConnectionsPage({
   onSearchChange,
   onRefresh,
   onCloseAll,
+  onClose,
   proxyGroups,
 }: {
   overview: ConnectionsOverview | null
@@ -51,9 +52,34 @@ export function ConnectionsPage({
   onSearchChange: (next: string) => void
   onRefresh: () => void
   onCloseAll: () => void
+  /** Close the given connections: one row, or every row the search shows. */
+  onClose: (ids: string[]) => Promise<unknown> | void
   proxyGroups: ProxyGroupLike[]
 }) {
   const { t } = useTranslation()
+  // Ids whose close is in flight: their buttons stay disabled until the core
+  // answered and the list was refetched, so a double click sends one DELETE.
+  const [closing, setClosing] = useState<ReadonlySet<string>>(() => new Set())
+  const closeIds = async (ids: string[]) => {
+    const fresh = ids.filter((id) => !closing.has(id))
+    if (!fresh.length) return
+    setClosing((current) => new Set([...current, ...fresh]))
+    try {
+      await onClose(fresh)
+    } finally {
+      setClosing((current) => {
+        const next = new Set(current)
+        for (const id of fresh) next.delete(id)
+        return next
+      })
+    }
+  }
+  const totalCount = overview?.connections?.length ?? 0
+  const searching = search.trim() !== ''
+  const canCloseShown =
+    searching && filtered.length > 0 && filtered.length < totalCount
+  const closingShown =
+    canCloseShown && filtered.every((row) => closing.has(row.id))
   const [routing, setRouting] = useState<{
     settings: main.AppRoutingSettings
     prefill: RoutePrefill
@@ -125,11 +151,16 @@ export function ConnectionsPage({
           disabled={busy}
           onClick={onRefresh}
         />
-        <Button
-          variant="tonal"
-          disabled={!filtered.length}
-          onClick={onCloseAll}
-        >
+        {canCloseShown ? (
+          <Button
+            variant="tonal"
+            disabled={closingShown}
+            onClick={() => void closeIds(filtered.map((row) => row.id))}
+          >
+            {t('ui.connections.closeShown', { count: filtered.length })}
+          </Button>
+        ) : null}
+        <Button variant="tonal" disabled={!totalCount} onClick={onCloseAll}>
           {t('ui.connections.closeAll')}
         </Button>
       </div>
@@ -205,11 +236,19 @@ export function ConnectionsPage({
                               ↑ {formatBytesSmart(Number(row.upload || 0))} ↓{' '}
                               {formatBytesSmart(Number(row.download || 0))}
                             </span>
-                            <IconButton
-                              icon="altRoute"
-                              label={t('ui.connections.route')}
-                              onClick={() => void routeConnection(row)}
-                            />
+                            <span className="cnRowActions">
+                              <IconButton
+                                icon="altRoute"
+                                label={t('ui.connections.route')}
+                                onClick={() => void routeConnection(row)}
+                              />
+                              <IconButton
+                                icon="close"
+                                label={t('ui.connections.close')}
+                                disabled={closing.has(row.id)}
+                                onClick={() => void closeIds([row.id])}
+                              />
+                            </span>
                           </div>
                           <div className="cnRowMeta">
                             <span>{meta.network || meta.type || '—'}</span>

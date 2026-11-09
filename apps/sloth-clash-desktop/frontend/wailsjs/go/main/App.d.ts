@@ -20,6 +20,8 @@ export function ClearProfileScriptOverride(arg1: string): Promise<main.AppState>
 
 export function CloseAllConnections(): Promise<void>
 
+export function CloseConnections(arg1: Array<string>): Promise<number>
+
 export function CompanionDiscover(): Promise<Array<companion.AgentInfo>>
 
 export function CompanionListAgents(): Promise<Array<companion.AgentInfo>>

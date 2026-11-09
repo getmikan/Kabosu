@@ -171,6 +171,13 @@
   -webkit-user-select: text;
   user-select: text;
 }
+.cnRowActions {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  align-self: center;
+}
 .cnRowBytes {
   flex-shrink: 0;
   font-size: 12px;
