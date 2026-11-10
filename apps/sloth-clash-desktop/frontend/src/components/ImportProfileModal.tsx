@@ -40,12 +40,7 @@ function detect(raw: string, t: TranslateFn): Detection | null {
   if (n > 0)
     return {
       kind: 'links',
-      label: t(
-        n > 1
-          ? 'ui.profiles.importModal.detectLinksPlural'
-          : 'ui.profiles.importModal.detectLinksSingular',
-        { count: n },
-      ),
+      label: t('ui.profiles.importModal.detectLinks', { count: n }),
     }
   const dec = tryBase64(trimmed)
   if (dec) {
@@ -53,12 +48,7 @@ function detect(raw: string, t: TranslateFn): Detection | null {
     if (m > 0)
       return {
         kind: 'links',
-        label: t(
-          m > 1
-            ? 'ui.profiles.importModal.detectLinksBase64Plural'
-            : 'ui.profiles.importModal.detectLinksBase64Singular',
-          { count: m },
-        ),
+        label: t('ui.profiles.importModal.detectLinksBase64', { count: m }),
       }
   }
   return {

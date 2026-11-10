@@ -19,6 +19,7 @@ import {
   type MaterialSymbolName,
 } from '../components/MaterialSymbol'
 
+import { shouldRestoreFocus } from './dialogFocus'
 import { useElementEvent } from './useElementEvent'
 
 type Size = 'extra-small' | 'small' | 'medium' | 'large' | 'extra-large'
@@ -557,6 +558,29 @@ export function Dialog({
   useElementEvent(ref, 'closed', () => {
     if (open) onClose()
   })
+  // m3e-dialog is a native modal <dialog>: the browser traps focus, makes the
+  // page inert and maps Escape to close. It restores focus only on a regular
+  // close, though, and most dialogs here unmount instead (the parent renders
+  // null). Remember the opener and give focus back when the dialog closes or
+  // goes away while focus is lost. Declared before the effect below so the
+  // opener is read before showModal() moves focus into the dialog.
+  useEffect(() => {
+    if (!open) return
+    const opener =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null
+    const dialog = ref.current
+    return () => {
+      queueMicrotask(() => {
+        if (
+          opener?.isConnected &&
+          shouldRestoreFocus(document.activeElement, document.body, dialog)
+        )
+          opener.focus()
+      })
+    }
+  }, [open])
   useEffect(() => {
     if (ref.current && ref.current.open !== open) ref.current.open = open
   }, [open])

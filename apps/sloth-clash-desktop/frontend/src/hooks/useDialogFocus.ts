@@ -2,6 +2,11 @@ import { useEffect } from 'react'
 
 // Existing dialogs retain their own open/close handlers. This supplies the
 // shared keyboard and focus behavior for all of their existing render paths.
+// It covers light-DOM modals ([role="dialog"][aria-modal="true"], e.g. the
+// spotlight tour). The M3 <Dialog> (m3e-dialog) is a native modal <dialog>
+// in a shadow root, so this hook never sees it: the browser traps focus,
+// makes the page inert and maps Escape to close, and <Dialog> itself gives
+// focus back to the opener (ui/M3.tsx, ui/dialogFocus.ts).
 export function useDialogFocus() {
   useEffect(() => {
     let dialog: HTMLElement | null = null
