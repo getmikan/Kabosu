@@ -7,27 +7,14 @@ import {
   CompanionListAgents,
   CompanionPairByPin,
   CompanionPairByString,
-  CompanionPower,
-  CompanionRename,
-  CompanionShareSubscription,
   CompanionStartDiscovery,
-  CompanionStatus,
   CompanionStopDiscovery,
-  CompanionUnpair,
 } from '../api/companion'
 import type { companion } from '../api/models'
 import { EventsOn } from '../api/runtime'
+import { DeviceRemote } from '../components/DeviceRemote'
 import { MaterialSymbol } from '../components/MaterialSymbol'
-import {
-  Button,
-  Card,
-  Chip,
-  IconButton,
-  Loading,
-  Select,
-  Shape,
-  TextField,
-} from '../ui/M3'
+import { Button, Card, Loading, Select, Shape, TextField } from '../ui/M3'
 
 import '../styles/devices.css'
 
@@ -42,11 +29,9 @@ export function DevicesPage() {
   const { t } = useTranslation()
   const [agents, setAgents] = useState<Agent[]>([])
   const [selectedId, setSelectedId] = useState('')
-  const [status, setStatus] = useState<companion.StatusView | null>(null)
   const [pasteStr, setPasteStr] = useState('')
   const [pinTarget, setPinTarget] = useState('')
   const [pin, setPin] = useState('')
-  const [renameVal, setRenameVal] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -76,25 +61,6 @@ export function DevicesPage() {
     () => agents.find((a) => a.deviceId === selectedId) ?? null,
     [agents, selectedId],
   )
-
-  const refreshStatus = useCallback(async (id: string, paired: boolean) => {
-    if (!id || !paired) {
-      setStatus(null)
-      return
-    }
-    try {
-      setStatus(await CompanionStatus(id))
-    } catch (e) {
-      setStatus(null)
-      setError(errText(e))
-    }
-  }, [])
-
-  // Only paired agents have a status endpoint; selecting a freshly discovered
-  // (unpaired) device must not fire a control call (it would error "not paired").
-  useEffect(() => {
-    void refreshStatus(selectedId, !!selected?.paired)
-  }, [selectedId, selected?.paired, refreshStatus])
 
   const run = useCallback(async (fn: () => Promise<void>) => {
     setBusy(true)
@@ -138,33 +104,11 @@ export function DevicesPage() {
       setNotice(t('ui.devices.paired'))
     })
 
-  const onPower = (action: 'on' | 'off') =>
-    run(async () => {
-      await CompanionPower(selectedId, action)
-      await refreshStatus(selectedId, true)
-    })
-
-  const onShare = () =>
-    run(async () => {
-      await CompanionShareSubscription(selectedId)
-      setNotice(t('ui.devices.shared'))
-    })
-
-  const onRename = () =>
-    run(async () => {
-      await CompanionRename(selectedId, renameVal)
-      setRenameVal('')
-      setAgents((await CompanionListAgents()) ?? [])
-      setNotice(t('ui.devices.renamed'))
-    })
-
-  const onUnpair = () =>
-    run(async () => {
-      await CompanionUnpair(selectedId)
-      setSelectedId('')
-      setStatus(null)
-      setAgents((await CompanionListAgents()) ?? [])
-    })
+  const reloadAgents = useCallback(() => {
+    CompanionListAgents()
+      .then((a) => setAgents(a ?? []))
+      .catch(() => {})
+  }, [])
 
   return (
     <div className="page dvPage">
@@ -308,92 +252,24 @@ export function DevicesPage() {
 
         {/* Control panel */}
         <Card variant="filled">
-          <section className="dvControl">
-            {selected && selected.paired ? (
-              <>
-                <div className="dvControlHead">
-                  <h3>{selected.name || selected.deviceId}</h3>
-                  <IconButton
-                    icon="refresh"
-                    label={t('ui.devices.refresh')}
-                    disabled={busy}
-                    onClick={() => void refreshStatus(selectedId, true)}
-                  />
-                </div>
-                <div className="dvStatus">
-                  <span
-                    className={`statusDot${status?.power === 'on' ? ' statusDotOk' : ''}`}
-                    aria-hidden="true"
-                  />
-                  <span className="muted">{t('ui.devices.power')}</span>
-                  <strong>{status?.power ?? '—'}</strong>
-                </div>
-                {status?.capabilities?.length ? (
-                  <div className="dvCaps">
-                    {status.capabilities.map((c) => (
-                      <Chip key={c}>{c}</Chip>
-                    ))}
-                  </div>
-                ) : null}
-                <div className="dvActions">
-                  <Button
-                    disabled={busy}
-                    icon="power"
-                    onClick={() => onPower('on')}
-                  >
-                    {t('ui.devices.powerOn')}
-                  </Button>
-                  <Button
-                    variant="tonal"
-                    disabled={busy}
-                    onClick={() => onPower('off')}
-                  >
-                    {t('ui.devices.powerOff')}
-                  </Button>
-                </div>
-                <div className="dvActions">
-                  <Button
-                    variant="outlined"
-                    icon="upload"
-                    disabled={busy}
-                    onClick={onShare}
-                  >
-                    {t('ui.devices.share')}
-                  </Button>
-                </div>
-                <div className="dvPairRow">
-                  <TextField
-                    placeholder={t('ui.devices.renamePlaceholder')}
-                    ariaLabel={t('ui.devices.renamePlaceholder')}
-                    value={renameVal}
-                    onChange={setRenameVal}
-                  />
-                  <Button
-                    variant="tonal"
-                    disabled={busy || !renameVal.trim()}
-                    onClick={onRename}
-                  >
-                    {t('ui.devices.rename')}
-                  </Button>
-                </div>
-                <div className="dvActions">
-                  <Button
-                    variant="text"
-                    icon="close"
-                    disabled={busy}
-                    onClick={onUnpair}
-                  >
-                    {t('ui.devices.unpair')}
-                  </Button>
-                </div>
-              </>
-            ) : (
+          {selected && selected.paired ? (
+            <DeviceRemote
+              key={selected.deviceId}
+              agent={selected}
+              onAgentsChanged={reloadAgents}
+              onForgotten={() => {
+                setSelectedId('')
+                reloadAgents()
+              }}
+            />
+          ) : (
+            <section className="dvControl">
               <div className="emptyState">
                 <Shape name="gem" />
                 <p className="dvHint">{t('ui.devices.selectHint')}</p>
               </div>
-            )}
-          </section>
+            </section>
+          )}
         </Card>
       </div>
     </div>

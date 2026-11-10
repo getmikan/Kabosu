@@ -266,7 +266,6 @@
       "power": "Power",
       "powerOn": "Turn on",
       "powerOff": "Turn off",
-      "powerToggle": "Toggle",
       "share": "Share subscription",
       "refresh": "Refresh",
       "renamePlaceholder": "New name",
@@ -274,7 +273,74 @@
       "unpair": "Unpair",
       "selectHint": "Select a paired device to control it.",
       "shared": "Subscription shared.",
-      "renamed": "Renamed."
+      "renamed": "Renamed.",
+      "remote": {
+        "stream": {
+          "connecting": "Connecting…",
+          "open": "Live",
+          "down": "Reconnecting…",
+          "revoked": "Access revoked"
+        },
+        "revoked": "This device no longer accepts this computer. Unpair it and pair again.",
+        "tabsLabel": "Device sections",
+        "tab": {
+          "proxies": "Nodes",
+          "mode": "Mode",
+          "profiles": "Profiles",
+          "providers": "Providers",
+          "connections": "Connections",
+          "traffic": "Traffic",
+          "logs": "Logs",
+          "settings": "Settings",
+          "actions": "Actions"
+        },
+        "err": {
+          "bad_request": "Rejected by the device",
+          "unauthorized": "Not authorized",
+          "forbidden": "Not allowed",
+          "not_found": "Not available on this device",
+          "version_unsupported": "Unsupported protocol version",
+          "core_unavailable": "The device could not do it",
+          "internal": "Device error"
+        },
+        "empty": "Nothing here.",
+        "fixed": "pinned: {{node}}",
+        "unfix": "Unpin",
+        "ping": "Test delay",
+        "pingGroup": "Test all",
+        "expires": "until {{date}}",
+        "updateAll": "Update all",
+        "use": "Use",
+        "active": "Active",
+        "update": "Update",
+        "delete": "Delete",
+        "deleteTitle": "Delete the profile on the device?",
+        "deleteBody": "“{{name}}” will be removed from the device. This cannot be undone from here.",
+        "healthcheck": "Health check",
+        "closeAll": "Close all",
+        "close": "Close connection",
+        "totals": "Total",
+        "logLevel": "Log level",
+        "setting": {
+          "tun": "TUN mode",
+          "system_proxy": "System proxy",
+          "allow_lan": "Allow LAN",
+          "ipv6": "IPv6",
+          "sniffing": "Sniffing",
+          "log_level": "Log level"
+        },
+        "action": {
+          "flush_dns": "Flush DNS cache",
+          "flush_fakeip": "Flush fake-IP cache",
+          "update_geo": "Update geo data",
+          "restart_core": "Restart core",
+          "healthcheck_all": "Test all nodes"
+        },
+        "actionDone": "Done: {{action}}",
+        "forgetTitle": "Unpair {{name}}?",
+        "forgetConfirm": "The device is asked to revoke this computer, and it is forgotten here even if it does not answer. To control it again you will need to pair it again.",
+        "cancel": "Cancel"
+      }
     },
     "common": {
       "local": "Local",

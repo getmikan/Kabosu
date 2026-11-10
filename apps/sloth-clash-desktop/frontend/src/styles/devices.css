@@ -179,6 +179,227 @@
   margin: 0;
 }
 
+/* Remote control of a paired device (DeviceRemote). */
+.drTitle {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.drTitle h3 {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drMeta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  overflow-wrap: anywhere;
+}
+.drStream[data-state="open"] {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+.drStream[data-state="revoked"] {
+  background: var(--error-container);
+  color: var(--on-error-container);
+}
+.drTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.drTabBody,
+.drList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.drSkeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.drSkeletonRow {
+  height: 48px;
+  border-radius: var(--radius-md);
+}
+.drEmpty {
+  margin: 0;
+  padding: 16px 0;
+  font-size: 14px;
+  color: var(--on-surface-variant);
+}
+.drToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.drToolbar .spacer {
+  flex: 1;
+}
+.drItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--pane-strong);
+}
+.drItem[data-active] {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.drItemMain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.drItemMain strong {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.drItemActions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.drGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--pane-strong);
+}
+.drGroupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.drGroupHead .drItemActions {
+  margin-left: auto;
+}
+.drNodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 8px;
+}
+.drNode {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-container-highest);
+  overflow: hidden;
+  transition: background var(--dur-fast);
+}
+.drNode[data-active] {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+.drNodeName,
+.drNodeDelay {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.drNodeName {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drNodeDelay {
+  flex-shrink: 0;
+  padding: 8px 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface-variant);
+}
+.drNode[data-active] .drNodeDelay {
+  color: inherit;
+}
+.drNodeName:hover:not(:disabled),
+.drNodeDelay:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.drNodeName:focus-visible,
+.drNodeDelay:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.drNodeName:disabled,
+.drNodeDelay:disabled {
+  cursor: default;
+}
+.drNode:not([data-active]) .drNodeName:disabled {
+  opacity: 0.6;
+}
+.drRate {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.drChart {
+  display: block;
+  width: 100%;
+  height: 120px;
+  border-radius: var(--radius-md);
+  background: var(--surface-container-highest);
+}
+.drChart polyline {
+  fill: none;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.drChartDown {
+  stroke: var(--primary);
+}
+.drChartUp {
+  stroke: var(--tertiary);
+}
+.drLogs {
+  margin: 0;
+  max-height: 320px;
+  overflow: auto;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-container-highest);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.drSetting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 4px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--pane-strong);
+  font-size: 14px;
+}
+
 @media (max-width: 860px) {
   .dvBody {
     grid-template-columns: minmax(0, 1fr);
