@@ -1,3 +1,7 @@
+## Kabosu desktop — unreleased
+
+- **Core:** Citrus updated to `v1.0.0-beta.3` (2026-11-11), built with Go 1.26.11. The `chrome` fingerprint is now Chrome 155, as in Xray 26.11.9 (`chrome133` keeps the previous one); REALITY reports client version 26.11.9 by default; one sing-mux connection carries at most 1024 streams; Snell v6 `mode: unsafe-raw` is refused, as it has neither authentication nor encryption; less memory on Windows and macOS; synced with mihomo v1.19.34. A TUN with `auto-route` whose own address leaves no room for DNS (a `/32` without IPv6) no longer starts; Kabosu's default address is not affected. The core changed, so the app asks once to reinstall the Kabosu service.
+
 ## Kabosu desktop `0.2.0` — 2026-11-10
 
 - **Core:** Citrus updated to dev `c134f2e28dba` (2026-11-09), built with Go 1.26.10: `tls.ca-roots` / `tls.ca-denylist` (refuse certificate chains through state interception CAs), XDrive `local`/`template` storage refused from HTTP providers, constant-time password checks, fixes for DNS (DHCP retries, DNSCrypt), Mux.Cool, XHTTP, TUIC, AnyTLS, the GEO updater and TUN start-up, and a warning when Windows turns on forwarding on the TUN egress adapter. The core changed, so the app asks once to reinstall the Kabosu service.

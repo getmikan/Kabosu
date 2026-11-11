@@ -1,10 +1,10 @@
 {
-  "$comment": "Citrus dev source pinned to an immutable commit. Built and verified for each desktop release; no upstream Mihomo patch series is applied.",
+  "$comment": "Citrus v1.0.0-beta.3 (the tag's commit on main) pinned as an immutable commit. tag stays dev-<commit prefix>: it becomes the core's constant.Version, which the core sends in its own User-Agent, and panels would read v1.0.0-beta.3 there as mihomo 1.0.0. Built and verified for each desktop release; no upstream Mihomo patch series is applied.",
   "name": "Citrus",
   "upstream": "https://github.com/getmikan/Citrus",
-  "branch": "dev",
-  "tag": "dev-c134f2e28dba",
-  "commit": "c134f2e28dba2e7e0fc9dfe3582c74d5c07f16c7",
+  "branch": "main",
+  "tag": "dev-b0f91a1659e7",
+  "commit": "b0f91a1659e77936d97bd6952609b65db735bcea",
   "assets": {
     "windows-amd64": {
       "file": "citrus-windows-amd64.exe"

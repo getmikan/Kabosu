@@ -1,9 +1,13 @@
 # Citrus core for Kabosu
 
-Kabosu embeds [Citrus](https://github.com/getmikan/Citrus), pinned to the `dev`
-commit in [manifest.json](manifest.json). The version includes its commit prefix;
-builds never silently follow a moving branch. The source module retains the
-`github.com/metacubex/mihomo` path for compatibility.
+Kabosu embeds [Citrus](https://github.com/getmikan/Citrus), pinned to the commit in
+[manifest.json](manifest.json): a release tag's commit on `main` (Citrus tags its betas
+there, and `dev` does not descend from them), now `v1.0.0-beta.3`. The version is
+`dev-` plus the commit prefix, not the tag name: it becomes the core's `constant.Version`,
+which the core sends in its own User-Agent (`clash.meta/<version>`), and panels would
+read `v1.0.0-beta.3` there as mihomo 1.0.0. Builds never silently follow a moving
+branch. The source module retains the `github.com/metacubex/mihomo` path for
+compatibility.
 
 ## Building
 
