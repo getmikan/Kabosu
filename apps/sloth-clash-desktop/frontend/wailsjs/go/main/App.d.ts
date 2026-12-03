@@ -199,6 +199,8 @@ export function GetDesktopPrefs(): Promise<main.DesktopPrefs>
 
 export function GetLaunchOnStartupPreference(): Promise<boolean>
 
+export function GetMikanAccount(arg1: boolean): Promise<main.MikanAccount>
+
 export function GetPreferredLanguage(): Promise<string>
 
 export function GetProfilePaths(arg1: string): Promise<main.ProfilePaths>
@@ -271,6 +273,8 @@ export function PeekSubscriptionFromURL(
 
 export function PickAppExecutable(arg1: string): Promise<string>
 
+export function PreviewMikanReport(): Promise<main.MikanReportPreview>
+
 export function PreviewProfileScript(
   arg1: string,
   arg2: string,
@@ -307,6 +311,11 @@ export function SaveCustomProxy(
 export function SaveRoute(arg1: main.Route): Promise<main.AppRoutingSettings>
 
 export function SelectProxyGroup(arg1: string): Promise<main.AppState>
+
+export function SendMikanReport(
+  arg1: string,
+  arg2: boolean,
+): Promise<main.MikanActionResult>
 
 export function SetAppAutoUpdateEnabled(
   arg1: boolean,
@@ -366,6 +375,10 @@ export function SetProfileScriptOverride(
 
 export function SetProxyNode(arg1: string, arg2: string): Promise<main.AppState>
 
+export function SetReachReportsEnabled(
+  arg1: boolean,
+): Promise<main.DesktopPrefs>
+
 export function SetRealitySettings(
   arg1: main.RealitySettings,
 ): Promise<main.DesktopPrefs>
@@ -411,6 +424,8 @@ export function TestProxyDelay(arg1: string): Promise<number>
 export function TestProxyGroupDelay(
   arg1: string,
 ): Promise<Record<string, number>>
+
+export function UnbindMikanDevice(arg1: number): Promise<main.MikanActionResult>
 
 export function UpdateProfileInfo(
   arg1: string,

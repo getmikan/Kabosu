@@ -1,5 +1,11 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { main } from '../api/models'
@@ -36,9 +42,12 @@ type LevelFilter = 'all' | Level
 export function LogsPage({
   serviceLog,
   onRefresh,
+  reportAction,
 }: {
   serviceLog: main.ServiceLogPeek | null
   onRefresh: () => void
+  /** "Report a problem" of a mikan panel's subscription, when it takes reports. */
+  reportAction?: ReactNode
 }) {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
@@ -82,7 +91,6 @@ export function LogsPage({
     }
   }
 
-
   // Auto-scroll: stick to the newest line unless the user scrolled up.
   useLayoutEffect(() => {
     const el = preRef.current
@@ -124,6 +132,7 @@ export function LogsPage({
           >
             {t('ui.logs.copyFiltered')}
           </Button>
+          {reportAction}
         </div>
       </div>
 

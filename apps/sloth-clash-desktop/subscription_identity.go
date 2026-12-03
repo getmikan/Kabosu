@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+
+	"SlothClashDesktop/mikanapi"
 )
 
 // SubscriptionDeviceIdentityPublic matches subscription HTTP headers (x-hwid, x-device-os, …) for UI copy-paste.
@@ -72,17 +74,23 @@ func truncateHeaderValue(s string, maxRunes int) string {
 	return string(r[:maxRunes-1]) + "…"
 }
 
-// applySubscriptionIdentityHeaders sets provider-facing client metadata (import / refresh subscription HTTP).
+// applySubscriptionIdentityHeaders sets provider-facing client metadata (import / refresh subscription HTTP,
+// and the mikan panel's app endpoints, which recognize the device by the same headers).
 // The x-hwid header obeys PrivacySettings.HwidEnabled — when the user has
 // toggled it off in Advanced, the header is omitted and other identity fields
 // (x-device-os, x-ver-os, x-device-model, x-app-version) are still sent so
 // providers can route to platform-specific configs without device-unique
 // identifiers.
+//
+// X-Mikan-App names Kabosu to a mikan panel on every request: the panel then
+// serves the profile as for Citrus whatever the User-Agent says. X-Mikan-Features
+// asks for the server groups and the connections' version (X-Mikan-Conn).
 func applySubscriptionIdentityHeaders(req *http.Request) {
 	if req == nil {
 		return
 	}
-	req.Header.Set("x-mikan-features", "groups")
+	req.Header.Set(mikanapi.AppHeader, mikanapi.AppValue(AppVersion))
+	req.Header.Set(mikanapi.FeaturesHeader, mikanapi.Features)
 	id := subscriptionDeviceIdentityCurrent()
 	if id.HWID != "" && currentDesktopPrefs().Privacy.IsHwidEnabled() {
 		req.Header.Set("x-hwid", id.HWID)

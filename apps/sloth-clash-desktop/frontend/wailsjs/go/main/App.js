@@ -270,6 +270,10 @@ export function GetLaunchOnStartupPreference() {
   return window['go']['main']['App']['GetLaunchOnStartupPreference']()
 }
 
+export function GetMikanAccount(arg1) {
+  return window['go']['main']['App']['GetMikanAccount'](arg1)
+}
+
 export function GetPreferredLanguage() {
   return window['go']['main']['App']['GetPreferredLanguage']()
 }
@@ -374,6 +378,10 @@ export function PickAppExecutable(arg1) {
   return window['go']['main']['App']['PickAppExecutable'](arg1)
 }
 
+export function PreviewMikanReport() {
+  return window['go']['main']['App']['PreviewMikanReport']()
+}
+
 export function PreviewProfileScript(arg1, arg2) {
   return window['go']['main']['App']['PreviewProfileScript'](arg1, arg2)
 }
@@ -428,6 +436,10 @@ export function SaveRoute(arg1) {
 
 export function SelectProxyGroup(arg1) {
   return window['go']['main']['App']['SelectProxyGroup'](arg1)
+}
+
+export function SendMikanReport(arg1, arg2) {
+  return window['go']['main']['App']['SendMikanReport'](arg1, arg2)
 }
 
 export function SetAppAutoUpdateEnabled(arg1) {
@@ -490,6 +502,10 @@ export function SetProxyNode(arg1, arg2) {
   return window['go']['main']['App']['SetProxyNode'](arg1, arg2)
 }
 
+export function SetReachReportsEnabled(arg1) {
+  return window['go']['main']['App']['SetReachReportsEnabled'](arg1)
+}
+
 export function SetRealitySettings(arg1) {
   return window['go']['main']['App']['SetRealitySettings'](arg1)
 }
@@ -544,6 +560,10 @@ export function TestProxyDelay(arg1) {
 
 export function TestProxyGroupDelay(arg1) {
   return window['go']['main']['App']['TestProxyGroupDelay'](arg1)
+}
+
+export function UnbindMikanDevice(arg1) {
+  return window['go']['main']['App']['UnbindMikanDevice'](arg1)
 }
 
 export function UpdateProfileInfo(arg1, arg2, arg3) {

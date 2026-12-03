@@ -91,6 +91,7 @@ import {
 import type { InstallConfigRequest } from './components/InstallConfigConfirmModal'
 import { InstallConfigConfirmModal } from './components/InstallConfigConfirmModal'
 import { MaterialSymbol } from './components/MaterialSymbol'
+import { ReportProblemButton } from './components/mikan/ReportProblemButton'
 import { OperatorModal } from './components/OperatorModal'
 import { PageSkeleton } from './components/PageSkeleton'
 import { ProfileContextMenu } from './components/ProfileContextMenu'
@@ -114,6 +115,7 @@ import {
 import { useAdvancedInfo } from './hooks/queries/useAdvancedInfo'
 import { useBranding } from './hooks/queries/useBranding'
 import { useConnectionsOverview } from './hooks/queries/useConnectionsOverview'
+import { useMikanAccount } from './hooks/queries/useMikanAccount'
 import { useRulesOverview } from './hooks/queries/useRulesOverview'
 import { useRuntimeDiag } from './hooks/queries/useRuntimeDiag'
 import { useServiceLog } from './hooks/queries/useServiceLog'
@@ -135,6 +137,9 @@ import { ProfilesPage } from './pages/Profiles'
 import { ProxiesPage } from './pages/Proxies'
 // Heavy / rarely opened screens load lazily so the initial bundle stays
 // focused on Home + Proxies + Profiles (the path 90% of users follow).
+const AccountPage = lazy(() =>
+  import('./pages/Account').then((m) => ({ default: m.AccountPage })),
+)
 const AdvancedPage = lazy(() =>
   import('./pages/Advanced').then((m) => ({ default: m.AdvancedPage })),
 )
@@ -1501,6 +1506,22 @@ function App() {
     return state?.profile?.profiles?.find((p: any) => p.id === id)
   }, [state])
 
+  // The Account screen of a mikan panel's subscription (mikan #303): its item
+  // shows only while the panel answers the app endpoints. The revision moves
+  // when the subscription was fetched again, so a profile that became (or
+  // stopped being) a mikan panel's is asked again.
+  const mikanProfileId =
+    activeProfile?.type === 'subscription' ? activeProfile?.id : undefined
+  const mikanRevision = `${activeProfile?.lastUpdated ?? 0}:${activeProfile?.panel?.mikan ? 1 : 0}`
+  const mikanAccount = useMikanAccount(mikanProfileId, mikanRevision)
+  const accountAvailable = Boolean(
+    mikanAccount.account?.mikan && mikanAccount.account?.available,
+  )
+  useEffect(() => {
+    if (screen === 'account' && !accountAvailable && !mikanAccount.busy)
+      setScreen('home')
+  }, [screen, accountAvailable, mikanAccount.busy])
+
   const displayMode = optimisticMode ?? String(state?.mode?.current ?? 'rule')
   const displayTraffic = optimisticTraffic ?? String(state?.traffic ?? 'proxy')
 
@@ -2230,6 +2251,7 @@ function App() {
           hiddenScreens={[
             ...(brandManifest?.hideAdvanced ? (['advanced'] as const) : []),
             ...(devicesInNav ? [] : (['devices'] as const)),
+            ...(!accountAvailable ? (['account'] as const) : []),
             ...(!operatorAvailable ? (['operator'] as const) : []),
             ...(brandIdentity && brandManifest?.hideRouting
               ? (['rules'] as const)
@@ -2459,6 +2481,22 @@ function App() {
                     <LogsPage
                       serviceLog={serviceLog}
                       onRefresh={() => void refreshRuntimeLog()}
+                      reportAction={
+                        <ReportProblemButton
+                          profileId={mikanProfileId}
+                          revision={mikanRevision}
+                        />
+                      }
+                    />
+                  </Suspense>
+                ) : null}
+
+                {screen === 'account' && accountAvailable ? (
+                  <Suspense fallback={<PageSkeleton />}>
+                    <AccountPage
+                      profileId={mikanProfileId ?? ''}
+                      revision={mikanRevision}
+                      onOpenUrl={(url) => void BrowserOpenURL(url)}
                     />
                   </Suspense>
                 ) : null}

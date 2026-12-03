@@ -217,10 +217,13 @@ func (a *App) ResetSubscriptionCache() error {
 	if err != nil {
 		return err
 	}
-	cachePath := filepath.Join(root, "runtime", activeID, "subscription.cache.yaml")
-	if err := os.Remove(cachePath); err != nil && !os.IsNotExist(err) {
+	dataDir := filepath.Join(root, "runtime", activeID)
+	if err := os.Remove(subscriptionBodyCachePath(dataDir)); err != nil && !os.IsNotExist(err) {
 		return err
 	}
+	// The cached body's version and profile time go with it; the applied ones
+	// stay true of the running config until the next build.
+	writeSubscriptionBodyMeta(dataDir, subscriptionBodyMeta{})
 	a.appendRuntimeDiag("subscription.cache.reset", "deleted")
 	return nil
 }

@@ -1049,6 +1049,8 @@ export namespace main {
     hwidLimit?: boolean
     groups?: MikanGroups
     brand?: BrandManifest
+    mikan?: boolean
+    mikanConn?: string
 
     static createFrom(source: any = {}) {
       return new SubscriptionPanel(source)
@@ -1067,6 +1069,8 @@ export namespace main {
       this.hwidLimit = source['hwidLimit']
       this.groups = this.convertValues(source['groups'], MikanGroups)
       this.brand = this.convertValues(source['brand'], BrandManifest)
+      this.mikan = source['mikan']
+      this.mikanConn = source['mikanConn']
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1632,6 +1636,7 @@ export namespace main {
     hwidEnabled?: boolean
     killSwitch?: boolean
     killSwitchAllowLan?: boolean
+    reachReports?: boolean
 
     static createFrom(source: any = {}) {
       return new PrivacySettings(source)
@@ -1642,6 +1647,7 @@ export namespace main {
       this.hwidEnabled = source['hwidEnabled']
       this.killSwitch = source['killSwitch']
       this.killSwitchAllowLan = source['killSwitchAllowLan']
+      this.reachReports = source['reachReports']
     }
   }
   export class RealitySettings {
@@ -1760,6 +1766,108 @@ export namespace main {
         return new classs(a)
       }
       return a
+    }
+  }
+
+  export class MikanAccount {
+    profileId?: string
+    mikan: boolean
+    available: boolean
+    state?: mikanapi.State
+    fetchedAt?: number
+    hwidOff?: boolean
+    error?: string
+    retryAfter?: number
+
+    static createFrom(source: any = {}) {
+      return new MikanAccount(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.profileId = source['profileId']
+      this.mikan = source['mikan']
+      this.available = source['available']
+      this.state = this.convertValues(source['state'], mikanapi.State)
+      this.fetchedAt = source['fetchedAt']
+      this.hwidOff = source['hwidOff']
+      this.error = source['error']
+      this.retryAfter = source['retryAfter']
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
+    }
+  }
+  export class MikanActionResult {
+    ok: boolean
+    code?: string
+    retryAfter?: number
+    after?: number
+    reportId?: number
+    account?: MikanAccount
+
+    static createFrom(source: any = {}) {
+      return new MikanActionResult(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.ok = source['ok']
+      this.code = source['code']
+      this.retryAfter = source['retryAfter']
+      this.after = source['after']
+      this.reportId = source['reportId']
+      this.account = this.convertValues(source['account'], MikanAccount)
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
+    }
+  }
+
+  export class MikanReportPreview {
+    logs: string
+    bytes: number
+    cut?: boolean
+
+    static createFrom(source: any = {}) {
+      return new MikanReportPreview(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.logs = source['logs']
+      this.bytes = source['bytes']
+      this.cut = source['cut']
     }
   }
 
@@ -2147,6 +2255,296 @@ export namespace main {
       this.assetName = source['assetName']
       this.assetDownloadUrl = source['assetDownloadUrl']
       this.lastError = source['lastError']
+    }
+  }
+}
+
+export namespace mikanapi {
+  export class Balance {
+    amount: number
+    currency: string
+
+    static createFrom(source: any = {}) {
+      return new Balance(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.amount = source['amount']
+      this.currency = source['currency']
+    }
+  }
+  export class Device {
+    id: number
+    name: string
+    os: string
+    os_version: string
+    model: string
+    app: string
+    shared: boolean
+    // Go type: time
+    created_at: any
+    // Go type: time
+    last_seen: any
+    used?: number
+    this?: boolean
+
+    static createFrom(source: any = {}) {
+      return new Device(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.id = source['id']
+      this.name = source['name']
+      this.os = source['os']
+      this.os_version = source['os_version']
+      this.model = source['model']
+      this.app = source['app']
+      this.shared = source['shared']
+      this.created_at = this.convertValues(source['created_at'], null)
+      this.last_seen = this.convertValues(source['last_seen'], null)
+      this.used = source['used']
+      this.this = source['this']
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
+    }
+  }
+  export class Unbind {
+    off?: boolean
+    limit: number
+    days: number
+    left: number
+    // Go type: time
+    after?: any
+    return_hours: number
+
+    static createFrom(source: any = {}) {
+      return new Unbind(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.off = source['off']
+      this.limit = source['limit']
+      this.days = source['days']
+      this.left = source['left']
+      this.after = this.convertValues(source['after'], null)
+      this.return_hours = source['return_hours']
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
+    }
+  }
+  export class Devices {
+    binding: boolean
+    limit: number
+    mode: string
+    list: Device[]
+    unbind: Unbind
+
+    static createFrom(source: any = {}) {
+      return new Devices(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.binding = source['binding']
+      this.limit = source['limit']
+      this.mode = source['mode']
+      this.list = this.convertValues(source['list'], Device)
+      this.unbind = this.convertValues(source['unbind'], Unbind)
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
+    }
+  }
+  export class PaymentAccess {
+    // Go type: time
+    until: any
+    left: number
+
+    static createFrom(source: any = {}) {
+      return new PaymentAccess(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.until = this.convertValues(source['until'], null)
+      this.left = source['left']
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
+    }
+  }
+  export class Plan {
+    id: number
+    name: string
+
+    static createFrom(source: any = {}) {
+      return new Plan(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.id = source['id']
+      this.name = source['name']
+    }
+  }
+  export class Renew {
+    via: string
+    url: string
+
+    static createFrom(source: any = {}) {
+      return new Renew(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.via = source['via']
+      this.url = source['url']
+    }
+  }
+  export class Traffic {
+    up: number
+    down: number
+    limit?: number
+    extra?: number
+    left: number
+
+    static createFrom(source: any = {}) {
+      return new Traffic(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.up = source['up']
+      this.down = source['down']
+      this.limit = source['limit']
+      this.extra = source['extra']
+      this.left = source['left']
+    }
+  }
+  export class State {
+    name: string
+    brand: string
+    support_url?: string
+    state: string
+    // Go type: time
+    expires_at?: any
+    // Go type: time
+    resets_at?: any
+    traffic: Traffic
+    plan?: Plan
+    speed_limit?: number
+    devices: Devices
+    balance?: Balance
+    renew?: Renew
+    payment_access?: PaymentAccess
+    reports: boolean
+
+    static createFrom(source: any = {}) {
+      return new State(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.name = source['name']
+      this.brand = source['brand']
+      this.support_url = source['support_url']
+      this.state = source['state']
+      this.expires_at = this.convertValues(source['expires_at'], null)
+      this.resets_at = this.convertValues(source['resets_at'], null)
+      this.traffic = this.convertValues(source['traffic'], Traffic)
+      this.plan = this.convertValues(source['plan'], Plan)
+      this.speed_limit = source['speed_limit']
+      this.devices = this.convertValues(source['devices'], Devices)
+      this.balance = this.convertValues(source['balance'], Balance)
+      this.renew = this.convertValues(source['renew'], Renew)
+      this.payment_access = this.convertValues(
+        source['payment_access'],
+        PaymentAccess,
+      )
+      this.reports = source['reports']
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
     }
   }
 }

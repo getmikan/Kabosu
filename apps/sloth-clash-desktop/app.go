@@ -93,6 +93,12 @@ type App struct {
 	// companionDeviceWatch cancels the event stream of each device page that is
 	// open (CompanionWatchDevice), keyed by deviceId.
 	companionDeviceWatch map[string]context.CancelFunc
+
+	// The mikan panel's app features (mikan.go): what the Account screen keeps of
+	// the panel (mikan_account.go), and the background watch of connection
+	// changes and reach reports (mikan_watch.go).
+	mikanAccounts mikanAccountCache
+	mikanWatch    mikanWatcher
 }
 
 // NewApp creates a new App application struct
@@ -153,6 +159,7 @@ func (a *App) startup(ctx context.Context) {
 	go a.runGuardedLoop(ctx, "profile-autoupdate", a.startProfileAutoUpdateLoop)
 	go a.runGuardedLoop(ctx, "update-check", a.updateCheckLoop)
 	go a.runGuardedLoop(ctx, "supervisor", a.runRuntimeSupervisorLoop)
+	go a.runGuardedLoop(ctx, "mikan", a.runMikanLoop)
 	a.emitAppStateChanged()
 	// Warm the core in the background for the active profile (cold start with
 	// tun.enable: false) so the first Connect only has to push a single
@@ -663,6 +670,8 @@ func (a *App) emitAppStateChanged() {
 		if ctx == nil {
 			return
 		}
+		// The mikan watch follows the connection and the active profile.
+		a.mikanStateChanged()
 		go wailsrt.EventsEmit(ctx, "app:state")
 	})
 	a.emitStateMu.Unlock()
@@ -1185,7 +1194,7 @@ func (a *App) UpdateProfileInfo(profileID string, displayName string, subscripti
 	if sourceChanged {
 		if root, err := slothDataRoot(); err == nil {
 			dir := filepath.Join(root, "runtime", profileID)
-			for _, name := range []string{"subscription.panel.json", "subscription.cache.yaml", "brand.manifest.json", "brand.logo", "brand.logo.light"} {
+			for _, name := range []string{"subscription.panel.json", "subscription.cache.yaml", "subscription.cache.conn", "subscription.cache.at", "config.conn", "config.at", "brand.manifest.json", "brand.logo", "brand.logo.light"} {
 				_ = os.Remove(filepath.Join(dir, name))
 			}
 		}

@@ -8,9 +8,12 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"SlothClashDesktop/mikanapi"
 )
 
 // ---------------------------------------------------------------------------
@@ -140,6 +143,7 @@ func refreshSubscriptionBodyCache(ctx context.Context, dataDir, subURL, ageKey s
 	if strings.TrimSpace(dataDir) == "" || strings.TrimSpace(subURL) == "" {
 		return nil
 	}
+	start := time.Now()
 	body, hdr, err := fetchSubscriptionBody(ctx, subURL, ageKey)
 	if err == nil && len(bytes.TrimSpace(body)) == 0 {
 		err = errEmptySubscriptionBody
@@ -148,8 +152,137 @@ func refreshSubscriptionBodyCache(ctx context.Context, dataDir, subURL, ageKey s
 		return err
 	}
 	writeSubscriptionBodyCache(dataDir, body)
+	writeSubscriptionBodyMeta(dataDir, subscriptionBodyMetaOf(hdr, start))
 	persistBrandManifestFromHeaders(dataDir, subURL, hdr)
 	return nil
+}
+
+// The connections' version (X-Mikan-Conn) of the cached body and of the body
+// the runtime config was last built from. They differ after a background
+// refresh: Connect uses the cached body and fetches the next one meanwhile, so
+// the version the panel's GET app/changes must compare with is the applied one.
+func subscriptionConnCachePath(dataDir string) string {
+	return filepath.Join(dataDir, "subscription.cache.conn")
+}
+
+func appliedConnPath(dataDir string) string {
+	return filepath.Join(dataDir, "config.conn")
+}
+
+// writeKeptFile keeps a value next to the file it belongs to (a version, a
+// profile's time); "" (unknown: a panel without versions, no mikan panel at
+// all) removes it.
+func writeKeptFile(path, value string) {
+	if value == "" {
+		_ = os.Remove(path)
+		return
+	}
+	_ = os.MkdirAll(filepath.Dir(path), 0o755)
+	_ = atomicWriteFile(path, []byte(value), 0o600)
+}
+
+// readMikanConnFile returns a kept version; "" when absent or not a version.
+func readMikanConnFile(path string) string {
+	b, err := os.ReadFile(path)
+	if err != nil || len(b) > 64 {
+		return ""
+	}
+	h := http.Header{}
+	h.Set(mikanapi.ConnHeader, string(b))
+	return mikanapi.ConnOf(h)
+}
+
+// When the app got the profile of the cached body and of the body the runtime
+// config was last built from, unix seconds: a mikan panel's POST app/reach
+// takes the profile its checks ran against by it (profile_at) and counts a
+// server it changed since as stale.
+func subscriptionAtCachePath(dataDir string) string {
+	return filepath.Join(dataDir, "subscription.cache.at")
+}
+
+func appliedAtPath(dataDir string) string {
+	return filepath.Join(dataDir, "config.at")
+}
+
+// profileAtMaxBytes is the longest a kept profile's time may be: the digits
+// of an int64.
+const profileAtMaxBytes = 19
+
+// subscriptionBodyMeta is what is kept next to a body: its connections'
+// version and when its profile came. Zero values are unknown.
+type subscriptionBodyMeta struct {
+	conn string
+	at   int64
+}
+
+// subscriptionBodyMetaOf is the meta of a body fetched from start on: the
+// version its answer names, and the answer's Date, which is the panel's clock
+// (a mikan-sub edge passes the panel's on). Only an answer without one (a
+// mieru link has no answer at all) takes the device's clock as the fetch
+// began: never a later one, which would pass a server the panel changed
+// meanwhile as checked the new way.
+func subscriptionBodyMetaOf(hdr http.Header, start time.Time) subscriptionBodyMeta {
+	m := subscriptionBodyMeta{conn: mikanapi.ConnOf(hdr), at: start.Unix()}
+	if t, err := http.ParseTime(hdr.Get("Date")); err == nil && t.Unix() > 0 {
+		m.at = t.Unix()
+	}
+	return m
+}
+
+// writeSubscriptionBodyMeta keeps the cached body's meta, after the body: a
+// build reads it on both sides of the body (keptBy), so it never pairs an
+// older body with a newer time.
+func writeSubscriptionBodyMeta(dataDir string, m subscriptionBodyMeta) {
+	writeKeptFile(subscriptionConnCachePath(dataDir), m.conn)
+	writeProfileAtFile(subscriptionAtCachePath(dataDir), m.at)
+}
+
+func readSubscriptionBodyMeta(dataDir string) subscriptionBodyMeta {
+	return subscriptionBodyMeta{conn: readMikanConnFile(subscriptionConnCachePath(dataDir)), at: readProfileAtFile(subscriptionAtCachePath(dataDir))}
+}
+
+// keptBy is m as read again after the body: what changed in between (a
+// background refresh landed) is unknown rather than paired with the wrong
+// body.
+func (m subscriptionBodyMeta) keptBy(again subscriptionBodyMeta) subscriptionBodyMeta {
+	if again.conn != m.conn {
+		m.conn = ""
+	}
+	if again.at != m.at {
+		m.at = 0
+	}
+	return m
+}
+
+// writeAppliedMeta keeps the meta of the body the runtime config was built
+// from, after the config: the reach index reads the time before the config,
+// so a newer time never goes with an older config.
+func writeAppliedMeta(dataDir string, m subscriptionBodyMeta) {
+	writeKeptFile(appliedConnPath(dataDir), m.conn)
+	writeProfileAtFile(appliedAtPath(dataDir), m.at)
+}
+
+// writeProfileAtFile keeps a profile's time next to the file it belongs to;
+// 0 (unknown) removes it.
+func writeProfileAtFile(path string, at int64) {
+	value := ""
+	if at > 0 {
+		value = strconv.FormatInt(at, 10)
+	}
+	writeKeptFile(path, value)
+}
+
+// readProfileAtFile returns a kept profile's time; 0 when absent or not one.
+func readProfileAtFile(path string) int64 {
+	b, err := os.ReadFile(path)
+	if err != nil || len(b) > profileAtMaxBytes {
+		return 0
+	}
+	at, err := strconv.ParseInt(string(b), 10, 64)
+	if err != nil || at <= 0 {
+		return 0
+	}
+	return at
 }
 
 // ---------------------------------------------------------------------------
@@ -278,7 +411,10 @@ func tryWriteMergedFullProfileWithScript(
 	}
 
 	var body []byte
+	// The version and the profile's time are read on both sides of the body.
+	meta := readSubscriptionBodyMeta(dataDir)
 	cached := readSubscriptionBodyCache(dataDir)
+	meta = meta.keptBy(readSubscriptionBodyMeta(dataDir))
 	cacheHit := len(bytes.TrimSpace(cached)) > 0
 	if cacheHit {
 		body = cached
@@ -315,7 +451,9 @@ func tryWriteMergedFullProfileWithScript(
 			"body_bytes": len(b),
 		})
 		body = b
+		meta = subscriptionBodyMetaOf(hdr, fetchStart)
 		writeSubscriptionBodyCache(dataDir, body)
+		writeSubscriptionBodyMeta(dataDir, meta)
 		recordPipelineBodyFetch(dataDir, nil)
 	}
 
@@ -404,6 +542,7 @@ func tryWriteMergedFullProfileWithScript(
 		})
 		return pipelineWriteFail, err
 	}
+	writeAppliedMeta(dataDir, meta)
 	traceEvent("pipeline.subscription.write", "ok", time.Since(overallStart), map[string]any{
 		"dataDir":   dataDir,
 		"cache_hit": cacheHit,

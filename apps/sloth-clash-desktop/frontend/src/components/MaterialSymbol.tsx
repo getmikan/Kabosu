@@ -1,9 +1,11 @@
+import Account from '@material-symbols/svg-400/rounded/account_circle.svg?react'
 import Add from '@material-symbols/svg-400/rounded/add.svg?react'
 import AltRoute from '@material-symbols/svg-400/rounded/alt_route.svg?react'
 import Apps from '@material-symbols/svg-400/rounded/apps.svg?react'
 import ArrowDown from '@material-symbols/svg-400/rounded/arrow_downward.svg?react'
 import ArrowForward from '@material-symbols/svg-400/rounded/arrow_forward.svg?react'
 import ArrowUp from '@material-symbols/svg-400/rounded/arrow_upward.svg?react'
+import BugReport from '@material-symbols/svg-400/rounded/bug_report.svg?react'
 import Corp from '@material-symbols/svg-400/rounded/business_center.svg?react'
 import Category from '@material-symbols/svg-400/rounded/category.svg?react'
 import Check from '@material-symbols/svg-400/rounded/check.svg?react'
@@ -28,9 +30,12 @@ import Key from '@material-symbols/svg-400/rounded/key.svg?react'
 import Lan from '@material-symbols/svg-400/rounded/lan.svg?react'
 import Proxies from '@material-symbols/svg-400/rounded/language.svg?react'
 import Sun from '@material-symbols/svg-400/rounded/light_mode.svg?react'
+import LinkOff from '@material-symbols/svg-400/rounded/link_off.svg?react'
 import More from '@material-symbols/svg-400/rounded/more_vert.svg?react'
+import OpenInNew from '@material-symbols/svg-400/rounded/open_in_new.svg?react'
 import Palette from '@material-symbols/svg-400/rounded/palette.svg?react'
 import Pause from '@material-symbols/svg-400/rounded/pause.svg?react'
+import Payments from '@material-symbols/svg-400/rounded/payments.svg?react'
 import Power from '@material-symbols/svg-400/rounded/power_settings_new.svg?react'
 import Public from '@material-symbols/svg-400/rounded/public.svg?react'
 import Refresh from '@material-symbols/svg-400/rounded/refresh.svg?react'
@@ -95,6 +100,11 @@ const icons = {
   dns: Dns,
   public: Public,
   textFields: TextFields,
+  account: Account,
+  bugReport: BugReport,
+  linkOff: LinkOff,
+  openInNew: OpenInNew,
+  payments: Payments,
 }
 
 export type MaterialSymbolName = keyof typeof icons

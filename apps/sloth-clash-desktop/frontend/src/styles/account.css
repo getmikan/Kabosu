@@ -1,0 +1,235 @@
+/* Account screen of a mikan panel's subscription: account, devices, problem reports. */
+.acPage {
+  gap: 16px;
+}
+.acHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.acHeadText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.acTitle {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.acName {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+.acHeadActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.acMuted {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--on-surface-variant);
+}
+
+.acCard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 24px;
+  border-radius: var(--radius-xl);
+  background: var(--pane);
+  animation: riseIn 520ms var(--ease-emphasized) both;
+}
+.acCardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.acCardHead h3 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.acState,
+.acCount,
+.acChip {
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  line-height: 24px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.acState,
+.acCount {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.acState[data-tone="warn"] {
+  background: var(--warning-container);
+  color: var(--on-warning-container);
+}
+.acState[data-tone="error"] {
+  background: var(--error-container);
+  color: var(--on-error-container);
+}
+.acChip {
+  padding: 0 8px;
+  line-height: 20px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+/* The tiles are the operator screen's (operator.css); a panel's plan name may
+   be one long word, so here they may shrink and break it. */
+.acCard .opTile {
+  min-width: 0;
+}
+.acCard .opTileValue {
+  overflow-wrap: anywhere;
+}
+.acTileMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+.opTile[data-warn] .acTileMeta {
+  color: inherit;
+}
+.acNotice {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-size: 14px;
+}
+.acActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.acDeviceList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.acDevice {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 8px 12px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-container-high);
+}
+.acDevice[data-this] {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.acDeviceIcon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-container-highest);
+  color: var(--on-surface-variant);
+}
+.acDeviceText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.acDeviceName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.acDeviceMeta {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  overflow-wrap: anywhere;
+}
+.acDevice[data-this] .acDeviceMeta {
+  color: inherit;
+}
+.acRules {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--on-surface-variant);
+}
+.acDialogText {
+  margin: 0;
+}
+
+.acReport {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.acCheckRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.acReportPreview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.acReportLogs {
+  max-height: 240px;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border-radius: var(--radius-md);
+  background: var(--surface-container-highest);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.acSkeletonLine {
+  width: 40%;
+  height: 24px;
+}
+.acSkeletonTile {
+  height: 96px;
+}

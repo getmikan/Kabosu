@@ -5,6 +5,9 @@ type Props = SVGProps<SVGSVGElement>
 export function IconHome(props: Props) {
   return <MaterialSymbol {...props} name="home" />
 }
+export function IconAccount(props: Props) {
+  return <MaterialSymbol {...props} name="account" />
+}
 export function IconProfiles(props: Props) {
   return <MaterialSymbol {...props} name="profiles" />
 }

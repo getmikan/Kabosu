@@ -2,6 +2,7 @@
 export * from './connections'
 export * from './core'
 export * from './diagnostics'
+export * from './mikan'
 export * from './models'
 export * from './prefs'
 export * from './profile'

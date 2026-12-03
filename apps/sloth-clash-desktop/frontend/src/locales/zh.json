@@ -1,10 +1,118 @@
 {
+  "mikanAccount": {
+    "title": "账户",
+    "subscription": "订阅",
+    "refresh": "刷新",
+    "updated": "更新于{{ago}}",
+    "state": {
+      "active": "有效",
+      "expiring": "即将到期",
+      "limited": "流量已用完",
+      "expired": "已到期",
+      "disabled": "已暂停"
+    },
+    "term": "有效期",
+    "daysLeft_other": "剩余 {{count}} 天",
+    "expired": "已到期",
+    "until": "至 {{date}}",
+    "endedOn": "{{date}} 已到期",
+    "traffic": "流量",
+    "trafficOf": "{{used}} / {{limit}}",
+    "trafficUsed": "已用 {{used}}",
+    "trafficLeft": "剩余 {{value}}",
+    "trafficUnlimited": "不限流量",
+    "trafficExtra": "流量包：{{value}}",
+    "trafficResets": "{{date}} 重置",
+    "plan": "套餐",
+    "speed": "限速",
+    "speedValue": "{{value}} Mbit/s",
+    "balance": "余额",
+    "paymentAccess": "续费通道开放至 {{date}}：访问付款页面的流量还剩 {{left}}。",
+    "renew": {
+      "web": "续费",
+      "telegram": "在 Telegram 中续费",
+      "support": "联系客服"
+    },
+    "support": "客服",
+    "devices": {
+      "title": "设备",
+      "count": "{{used}} / {{limit}}",
+      "online": "最多同时 {{limit}} 台",
+      "total_other": "{{count}} 台设备",
+      "empty": "尚未绑定任何设备。",
+      "this": "本设备",
+      "unnamed": "设备 {{id}}",
+      "seen": "{{ago}}在线",
+      "used": "已用 {{value}}",
+      "shared": "不发送设备 ID 的应用共用此位置。",
+      "hwidOff": "Kabosu 未发送设备 ID（高级 → 设备标识），因此无法判断哪台是本设备。"
+    },
+    "unbind": {
+      "label": "解绑 {{name}}",
+      "title": "解绑 {{name}}？",
+      "text": "该设备会立即断开，其位置随即释放。",
+      "thisText": "这就是本电脑。它会立即断开，并在能够重新绑定之前失去此订阅。",
+      "sharedText": "不发送设备 ID 的应用会立即断开：它们共用的密钥会更换。订阅更新后即可重新连接。",
+      "warnReturn": "它需要 {{pause}} 后才能重新连接。",
+      "warnNever": "只有服务商允许后它才能重新连接。",
+      "confirm": "解绑",
+      "cancel": "取消",
+      "off": "只有服务商可以解绑设备。",
+      "left": "每 {{period}} 可解绑 {{limit}} 台，还可解绑 {{left}} 台。",
+      "free": "解绑设备没有次数限制。",
+      "wait": "{{time}} 之后可以解绑下一台设备。",
+      "returnNow": "已解绑的设备可以立即重新连接。",
+      "returnAfter": "已解绑的设备需 {{pause}} 后才能重新连接。",
+      "returnNever": "已解绑的设备只有在服务商允许后才能重新连接。",
+      "days_other": "{{count}} 天",
+      "hours_other": "{{count}} 小时",
+      "done": "设备已解绑。",
+      "gone": "该设备已不在绑定列表中，列表已更新。"
+    },
+    "report": {
+      "button": "报告问题",
+      "title": "报告问题",
+      "lead": "服务商的管理员会收到您的描述，以及勾选时 Kabosu 和内核的近期日志。离开本电脑之前，其中的订阅链接和令牌、UUID、密码和密钥都会被清除。",
+      "text": "发生了什么",
+      "placeholder": "您做了什么、预期是什么、实际发生了什么",
+      "counter": "{{length}} / {{max}}",
+      "attachLogs": "附加日志",
+      "preview": "将要发送的内容",
+      "previewLoading": "正在收集日志…",
+      "previewCut": "较早的行未包含在内",
+      "send": "发送",
+      "cancel": "取消",
+      "close": "关闭",
+      "sent": "已发送。报告 #{{id}}"
+    },
+    "wait": {
+      "seconds_other": "{{count}} 秒",
+      "minutes_other": "{{count}} 分钟",
+      "hours_other": "{{count}} 小时"
+    },
+    "errors": {
+      "offline": "服务商的面板没有响应，请稍后再试。",
+      "tooManyRequests": "请求过多，请在 {{wait}} 后重试。",
+      "tooManyRequestsNoWait": "请求过多，请稍后再试。",
+      "unbindCooldown": "{{time}} 之后可以解绑下一台设备。",
+      "unbindCooldownNoTime": "暂时没有剩余的解绑次数。",
+      "unbindOff": "只有服务商可以解绑设备。",
+      "reportsOff": "该服务商不接受问题报告。",
+      "reportEmpty": "请描述发生了什么。",
+      "reportLater": "{{wait}} 后可以发送下一份报告。",
+      "reportLaterNoWait": "暂时无法发送更多报告，请稍后再试。",
+      "tooLarge": "报告过大，请不附日志再发送。",
+      "notSupported": "服务商的面板不支持此功能。",
+      "failed": "出了点问题，请稍后再试。"
+    }
+  },
   "advanced": {
     "title": "高级",
     "connection": "连接"
   },
   "nav": {
     "home": "首页",
+    "account": "账户",
     "profiles": "配置",
     "proxies": "代理",
     "connections": "连接",
@@ -971,5 +1079,16 @@
     "groupLayout": "分组布局",
     "tabs": "列表",
     "dropdown": "下拉列表"
+  },
+  "mikanReach": {
+    "title": "服务商获得的信息",
+    "lead": "使用 mikan 面板的订阅时，Kabosu 只与该面板通信，不与其他任何方通信。",
+    "toggle": "报告哪些服务器可以连通",
+    "toggleHint": "默认开启。关闭后，Kabosu 不再发送连通性报告，并丢弃尚未发送的报告。",
+    "sends": "连通性报告包含每个服务器的名称、地址、端口、SNI、检测结果和延迟，以及 Kabosu 获取所检测订阅的时间。Kabosu 在延迟测试后（包括您发起的测试，以及连接期间内核自行进行的检测）以及连接服务器失败时生成报告。",
+    "never": "报告不含您的地址，也不含您所在网络的任何信息。它与订阅更新使用相同的请求头；在“高级 → 设备标识”中开启 HWID 发送时，也会带上 HWID。",
+    "when": "仅针对来自 mikan 面板的订阅发送报告，最多每 15 分钟一次，或按面板要求的间隔。",
+    "changes": "连接期间，Kabosu 会询问面板服务器是否有变化，并立即应用新的订阅。",
+    "reports": "问题报告只在您主动发送时才会发出。"
   }
 }

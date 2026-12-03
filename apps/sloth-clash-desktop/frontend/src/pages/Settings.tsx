@@ -10,6 +10,7 @@ import {
   MaterialSymbol,
   type MaterialSymbolName,
 } from '../components/MaterialSymbol'
+import { MikanPrivacyCard } from '../components/mikan/MikanPrivacyCard'
 import type { SettingsResetMode } from '../components/SettingsResetModal'
 import { APP_DOWNLOADS_URL, APP_REPO_URL } from '../constants'
 import { useCoreBuild } from '../hooks/queries/useCoreBuild'
@@ -801,6 +802,7 @@ export function SettingsPage({
                   </Button>
                 </div>
               </section>
+              <MikanPrivacyCard />
             </div>
             <div
               className="stCol stagger"

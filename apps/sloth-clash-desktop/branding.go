@@ -21,6 +21,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"SlothClashDesktop/mikanapi"
 )
 
 // ---------------------------------------------------------------------------
@@ -335,7 +337,7 @@ func persistBrandManifestFromHeaders(dataDir, subURL string, hdr http.Header) {
 	_ = os.MkdirAll(dataDir, 0o755)
 	_ = atomicWriteFile(brandManifestPath(dataDir), b, 0o600)
 	// Logos refresh off the hot path; render always reads the disk cache.
-	go refreshBrandLogos(dataDir, prev, m)
+	go refreshBrandLogos(dataDir, subURL, prev, m)
 }
 
 // readBrandManifest loads the cached manifest for a profile dataDir; nil when
@@ -371,7 +373,7 @@ func brandLogoPath(dataDir string, light bool) string {
 
 // refreshBrandLogos re-downloads a logo variant only when its URL changed (or
 // the cache file vanished); unchanged manifests cost zero requests.
-func refreshBrandLogos(dataDir string, prev, cur *BrandManifest) {
+func refreshBrandLogos(dataDir, subURL string, prev, cur *BrandManifest) {
 	prevURL := func(light bool) string {
 		if prev == nil {
 			return ""
@@ -400,7 +402,7 @@ func refreshBrandLogos(dataDir string, prev, cur *BrandManifest) {
 		}
 		// An old operator image must not survive a changed or unavailable URL.
 		_ = os.Remove(path)
-		if b := fetchBrandLogo(v.url); b != nil {
+		if b := fetchBrandLogo(v.url, subURL); b != nil {
 			latest := readBrandManifest(dataDir)
 			if latest == nil || (v.light && latest.LogoLightURL != v.url) || (!v.light && latest.LogoURL != v.url) {
 				continue
@@ -410,9 +412,19 @@ func refreshBrandLogos(dataDir string, prev, cur *BrandManifest) {
 	}
 }
 
-func fetchBrandLogo(rawURL string) []byte {
+// fetchBrandLogo downloads a logo. One the subscription's own host serves is a
+// request to the panel like any other and names the app (X-Mikan-App); a logo
+// elsewhere (a CDN) learns nothing of it.
+func fetchBrandLogo(rawURL, subURL string) []byte {
 	if brandCleanLogoURL(rawURL) == "" {
 		return nil
+	}
+	req, err := http.NewRequest(http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil
+	}
+	if sameURLHost(rawURL, subURL) {
+		req.Header.Set(mikanapi.AppHeader, mikanapi.AppValue(AppVersion))
 	}
 	// Resolve and dial the checked address directly: a second DNS lookup would
 	// reintroduce rebinding between validation and the actual connection.
@@ -441,9 +453,12 @@ func fetchBrandLogo(rawURL string) []byte {
 		if len(via) > 3 || brandCleanLogoURL(req.URL.String()) == "" {
 			return errors.New("unsafe logo redirect")
 		}
+		if !sameURLHost(req.URL.String(), subURL) {
+			req.Header.Del(mikanapi.AppHeader)
+		}
 		return nil
 	}}
-	resp, err := client.Get(rawURL)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil
 	}

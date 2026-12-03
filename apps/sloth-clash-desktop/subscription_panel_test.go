@@ -42,7 +42,7 @@ func TestPanelLogoTrustBoundary(t *testing.T) {
 			t.Errorf("unsafe logo %q accepted as %q", raw, got)
 		}
 	}
-	if fetchBrandLogo("https://127.0.0.1/logo") != nil {
+	if fetchBrandLogo("https://127.0.0.1/logo", "https://127.0.0.1/sub") != nil {
 		t.Fatal("private logo downloaded")
 	}
 	for _, size := range []int{16, 2048} {

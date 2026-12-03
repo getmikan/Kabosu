@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"SlothClashDesktop/mikanapi"
 )
 
 // SubscriptionPanel is per-profile metadata from the same subscription response.
@@ -25,6 +27,12 @@ type SubscriptionPanel struct {
 	HwidLimit             *bool          `json:"hwidLimit,omitempty"`
 	Groups                *MikanGroups   `json:"groups,omitempty"`
 	Brand                 *BrandManifest `json:"brand,omitempty"`
+	// Mikan: the response carried X-Mikan-* headers, so the subscription comes from a
+	// mikan panel, which keeps endpoints for its apps under the link (mikanapi).
+	Mikan bool `json:"mikan,omitempty"`
+	// MikanConn is the connections' version the response carried (X-Mikan-Conn); ""
+	// from a panel older than mikan #303. GET app/changes takes it as since.
+	MikanConn string `json:"mikanConn,omitempty"`
 }
 
 type MikanGroups struct {
@@ -145,6 +153,7 @@ func parseSubscriptionPanel(subURL string, h http.Header) *SubscriptionPanel {
 		HwidActive:       panelBool(h.Get("x-hwid-active")), HwidNotSupported: panelBool(h.Get("x-hwid-not-supported")),
 		HwidMaxDevicesReached: panelBool(h.Get("x-hwid-max-devices-reached")), HwidLimit: panelBool(h.Get("x-hwid-limit")),
 		Groups: parseMikanGroups(h.Get("X-Mikan-Groups")), Brand: parseBrandManifest(h.Get),
+		Mikan: mikanapi.IsPanel(h), MikanConn: mikanapi.ConnOf(h),
 	}
 	if n, err := strconv.Atoi(brandRawValue(headerFirstNonEmpty(h, []string{"Profile-Update-Interval", "Update-Interval", "X-Profile-Update-Interval"}))); err == nil && n >= 1 && n <= 720 {
 		p.UpdateIntervalMinutes = n * 60

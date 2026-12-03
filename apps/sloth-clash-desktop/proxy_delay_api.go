@@ -36,6 +36,7 @@ func (a *App) TestProxyDelay(name string) (int, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		a.reachNoteDelay(name, 0, resp.StatusCode)
 		return 0, errors.New("delay failed: HTTP " + resp.Status)
 	}
 	var out struct {
@@ -44,6 +45,7 @@ func (a *App) TestProxyDelay(name string) (int, error) {
 	if err := decodeBoundedJSON(resp.Body, "GET /proxies/delay", coreDelayMaxJSONBytes, &out); err != nil {
 		return 0, err
 	}
+	a.reachNoteDelay(name, out.Delay, resp.StatusCode)
 	if out.Delay <= 0 {
 		return 0, errors.New("no delay value")
 	}
@@ -134,5 +136,6 @@ func (a *App) TestProxyGroupDelay(name string) (map[string]int, error) {
 	if out == nil {
 		return nil, errors.New("empty group delay result")
 	}
+	a.reachNoteGroupDelay(out)
 	return out, nil
 }

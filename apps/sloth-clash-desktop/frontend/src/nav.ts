@@ -1,6 +1,7 @@
 import type { ComponentType, SVGProps } from 'react'
 
 import {
+  IconAccount,
   IconAdvanced,
   IconConnections,
   IconCorp,
@@ -21,6 +22,7 @@ export const NAV_DEFS: {
   Icon: ComponentType<SVGProps<SVGSVGElement>>
 }[] = [
   { id: 'home', labelKey: 'nav.home', Icon: IconHome },
+  { id: 'account', labelKey: 'nav.account', Icon: IconAccount },
   { id: 'operator', labelKey: 'settings.operator', Icon: IconCorp },
   { id: 'profiles', labelKey: 'nav.profiles', Icon: IconProfiles },
   { id: 'proxies', labelKey: 'nav.proxies', Icon: IconProxies },

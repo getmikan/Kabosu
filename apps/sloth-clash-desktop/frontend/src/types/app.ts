@@ -1,6 +1,7 @@
 export type Screen =
   | 'operator'
   | 'home'
+  | 'account'
   | 'proxies'
   | 'profiles'
   | 'connections'

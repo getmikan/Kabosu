@@ -23,6 +23,8 @@ import (
 	"sync"
 	"time"
 
+	"SlothClashDesktop/mikanapi"
+
 	"gopkg.in/yaml.v3"
 )
 
@@ -692,6 +694,11 @@ func (a *App) writeRuntimeConfigWithScript(dataDir string, subURL string, ageKey
 	fmt.Fprintf(&cfg, "    url: %q\n", subURL)
 	fmt.Fprintf(&cfg, "    interval: 3600\n")
 	fmt.Fprintf(&cfg, "    path: ./providers/sub1.yaml\n")
+	// The core fetches this one itself: it names the app like every other
+	// request to the subscription's host, so a mikan panel serves it as Citrus.
+	fmt.Fprintf(&cfg, "    header:\n")
+	fmt.Fprintf(&cfg, "      %s:\n", mikanapi.AppHeader)
+	fmt.Fprintf(&cfg, "        - %q\n", mikanapi.AppValue(AppVersion))
 	fmt.Fprintf(&cfg, "    health-check:\n")
 	fmt.Fprintf(&cfg, "      enable: true\n")
 	fmt.Fprintf(&cfg, "      url: http://cp.cloudflare.com/generate_204\n")
@@ -815,6 +822,9 @@ func writeRuntimeConfigIfNeeded(a *App, binPath string, dataDir string, profile 
 			if err := atomicWriteFile(cfgPath, out, 0o644); err != nil {
 				return err
 			}
+			// A hand-edited config came from no body the app knows the time
+			// of: no reach report may name a profile for its checks.
+			_ = os.Remove(appliedAtPath(dataDir))
 			return runConfigPreflight(binPath, dataDir)
 		}
 	}

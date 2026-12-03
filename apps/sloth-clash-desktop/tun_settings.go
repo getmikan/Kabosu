@@ -154,6 +154,11 @@ type PrivacySettings struct {
 	// KillSwitchAllowLan keeps LAN devices (printer, NAS, router page)
 	// reachable while the kill switch blocks everything else.
 	KillSwitchAllowLan bool `json:"killSwitchAllowLan,omitempty"`
+	// ReachReports lets the app tell a mikan panel which of the subscription's
+	// servers got through and which did not (POST app/reach, mikan #304): the
+	// server's name, address, port, SNI, outcome and latency, never an address
+	// of this device. nil OR true → on (default); false → nothing is sent.
+	ReachReports *bool `json:"reachReports,omitempty"`
 }
 
 // IsHwidEnabled returns true when the x-hwid header should be sent. The
@@ -163,6 +168,12 @@ func (p PrivacySettings) IsHwidEnabled() bool {
 		return true
 	}
 	return *p.HwidEnabled
+}
+
+// IsReachReportsEnabled reports whether reach reports go to a mikan panel; the
+// default (nil) is on.
+func (p PrivacySettings) IsReachReportsEnabled() bool {
+	return p.ReachReports == nil || *p.ReachReports
 }
 
 // AppUpdateSettings controls the app's own auto-update checker (distinct from
@@ -452,6 +463,22 @@ func (a *App) SetHwidEnabled(enabled bool) DesktopPrefs {
 	snapshot := prefsCurrent
 	savePrefsBestEffort(snapshot)
 	prefsMu.Unlock()
+	return snapshot
+}
+
+// SetReachReportsEnabled turns the reach reports to a mikan panel on or off
+// (PrivacySettings.ReachReports). Persisted to prefs.json; the reporter learns
+// of it at once, so turning it off also drops what was waiting to be sent.
+func (a *App) SetReachReportsEnabled(enabled bool) DesktopPrefs {
+	v := enabled
+	prefsMu.Lock()
+	prefsCurrent.Privacy.ReachReports = &v
+	snapshot := prefsCurrent
+	savePrefsBestEffort(snapshot)
+	prefsMu.Unlock()
+	if a != nil {
+		a.mikanStateChanged()
+	}
 	return snapshot
 }
 

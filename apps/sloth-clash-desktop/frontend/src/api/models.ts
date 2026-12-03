@@ -1,2 +1,2 @@
-/** Wails-generated Go → TS types (main + companion packages). */
-export { companion, main } from '../../wailsjs/go/models'
+/** Wails-generated Go → TS types (main, companion and mikanapi packages). */
+export { companion, main, mikanapi } from '../../wailsjs/go/models'

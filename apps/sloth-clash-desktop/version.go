@@ -4,4 +4,4 @@ package main
 // beta build so the beta channel can tell beta.1 from beta.2 (and from the
 // final X.Y.Z). wails.json info.productVersion stays plain X.Y.Z (the Windows
 // file version has no room for a suffix).
-const AppVersion = "0.2.0"
+const AppVersion = "0.2.1-beta.1"
