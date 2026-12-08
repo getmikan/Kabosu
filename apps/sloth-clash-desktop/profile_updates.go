@@ -95,7 +95,8 @@ func (a *App) refreshProfileSubscription(profileID string, reconnectActive bool)
 			}
 			a.profiles[i].SubscriptionInfo = strings.TrimSpace(peek.SubscriptionInfo)
 			a.profiles[i].SubscriptionSupportURL = strings.TrimSpace(peek.SubscriptionSupportURL)
-			a.profiles[i].SubscriptionAnnouncement = strings.TrimSpace(peek.SubscriptionAnnouncement)
+			// The peek trimmed it already; TrimSpace would take its first line's indent too.
+			a.profiles[i].SubscriptionAnnouncement = peek.SubscriptionAnnouncement
 			if a.profiles[i].AutoUpdateIntervalMinutes <= 0 {
 				// A legacy profile (saved before the auto-update fields
 				// existed) is treated as enabled by dueProfileIDs only while

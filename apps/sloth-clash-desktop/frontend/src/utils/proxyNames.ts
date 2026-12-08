@@ -60,12 +60,21 @@ export function decodeUnicodeEscapes(input: string): string {
   return s
 }
 
+// Drops the blank lines around an announcement and the spaces it ends with, but
+// not the indent of its first line: a mikan panel sends Kabosu the lines with
+// their indents (sanitizeSubscriptionAnnouncement does the same in Go).
+function trimAnnouncementEdges(s: string): string {
+  const text = s.trimEnd()
+  const start = text.search(/\S/)
+  return start < 0 ? '' : text.slice(text.lastIndexOf('\n', start) + 1)
+}
+
 /** Subscription announce header sometimes ships as `base64:…` (UTF-8). */
 export function decodeSubscriptionAnnouncementDisplay(raw: string): string {
-  let s = String(raw ?? '').trim()
-  if (!s) return ''
-  if (s.toLowerCase().startsWith('base64:')) {
-    const payload = s.slice('base64:'.length).trim().replace(/\s/g, '')
+  let s = String(raw ?? '')
+  const trimmed = s.trim()
+  if (trimmed.toLowerCase().startsWith('base64:')) {
+    const payload = trimmed.slice('base64:'.length).replace(/\s/g, '')
     try {
       const binary = atob(payload)
       const bytes = new Uint8Array(binary.length)
@@ -74,10 +83,10 @@ export function decodeSubscriptionAnnouncementDisplay(raw: string): string {
       }
       s = new TextDecoder('utf-8').decode(bytes)
     } catch {
-      return decodeUnicodeEscapes(String(raw ?? '').trim())
+      return decodeUnicodeEscapes(trimmed)
     }
   }
-  return decodeUnicodeEscapes(s)
+  return trimAnnouncementEdges(decodeUnicodeEscapes(s))
 }
 
 export function extractNodeFlagIso(nodeName: string): string {

@@ -930,7 +930,8 @@ func (a *App) ImportProfileFromURL(name string, rawURL string) (AppState, error)
 	}
 	subInfo := strings.TrimSpace(peek.SubscriptionInfo)
 	supportURL := strings.TrimSpace(peek.SubscriptionSupportURL)
-	announce := strings.TrimSpace(peek.SubscriptionAnnouncement)
+	// The peek trimmed it already; TrimSpace would take its first line's indent too.
+	announce := peek.SubscriptionAnnouncement
 
 	a.mu.Lock()
 	defer a.mu.Unlock()

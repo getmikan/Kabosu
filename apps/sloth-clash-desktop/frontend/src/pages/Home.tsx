@@ -33,7 +33,7 @@ import '../styles/home.css'
 // Provider notice shown inside the subscription card, right under the quota
 // numbers it usually talks about. Height-bounded with internal scroll so a
 // long announcement never pushes the connect button off screen.
-function SubscriptionAnnouncement({
+export function SubscriptionAnnouncement({
   text,
   url,
   onOpen,
@@ -43,8 +43,8 @@ function SubscriptionAnnouncement({
   onOpen: (url: string) => void
 }) {
   const { t } = useTranslation()
-  const trimmed = text.trim()
-  if (!trimmed) return null
+  const shown = decodeSubscriptionAnnouncementDisplay(text)
+  if (!shown) return null
   return (
     <div className="homeAnnouncement" role="note">
       <span className="homeAnnouncementIcon" aria-hidden>
@@ -52,9 +52,7 @@ function SubscriptionAnnouncement({
       </span>
       <div className="homeAnnouncementBody">
         <strong>{t('ui.home.subscriptionAnnouncement')}</strong>
-        <p className="homeAnnouncementText allowSelect">
-          {decodeSubscriptionAnnouncementDisplay(trimmed)}
-        </p>
+        <p className="homeAnnouncementText allowSelect">{shown}</p>
       </div>
       {url ? (
         <Button variant="text" size="extra-small" onClick={() => onOpen(url)}>

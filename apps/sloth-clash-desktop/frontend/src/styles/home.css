@@ -509,7 +509,8 @@
   letter-spacing: 0.4px;
 }
 .homeAnnouncementText {
-  max-height: 72px;
+  /* Five lines of 20px, as many as a mikan panel sends, before it scrolls. */
+  max-height: 100px;
   margin: 0;
   overflow: auto;
   white-space: pre-wrap;
