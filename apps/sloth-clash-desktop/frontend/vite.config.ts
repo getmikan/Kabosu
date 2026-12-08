@@ -11,4 +11,9 @@ export default defineConfig({
       allow: ['..'],
     },
   },
+  test: {
+    // Layout tests read stylesheets with ?raw; Vitest turns every CSS import
+    // it does not process into "", which left them nothing to check.
+    css: { include: [/\.css\?raw$/] },
+  },
 })

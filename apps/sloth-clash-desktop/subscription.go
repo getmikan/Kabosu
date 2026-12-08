@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
@@ -86,13 +87,18 @@ func sanitizeSubscriptionSupportURL(raw string) string {
 	return ""
 }
 
+// sanitizeSubscriptionAnnouncement drops the blank lines around an announcement and the spaces
+// it ends with, but not the indent of its first line: a mikan panel sends Kabosu the lines with
+// their indents.
 func sanitizeSubscriptionAnnouncement(raw string) string {
-	s := strings.TrimSpace(raw)
-	if s == "" {
+	s := strings.ReplaceAll(raw, "\r\n", "\n")
+	s = strings.ReplaceAll(s, "\r", "\n")
+	s = strings.TrimRightFunc(s, unicode.IsSpace)
+	start := strings.IndexFunc(s, func(r rune) bool { return !unicode.IsSpace(r) })
+	if start < 0 {
 		return ""
 	}
-	s = strings.ReplaceAll(s, "\r\n", "\n")
-	s = strings.ReplaceAll(s, "\r", "\n")
+	s = s[strings.LastIndexByte(s[:start], '\n')+1:]
 	runes := []rune(s)
 	const maxRunes = 6000
 	if len(runes) > maxRunes {
@@ -112,7 +118,7 @@ func normalizeSubscriptionAnnouncementFromHeader(raw string) string {
 	if strings.HasPrefix(strings.ToLower(raw), "base64:") {
 		payload := strings.TrimSpace(raw[len("base64:"):])
 		if b, err := decodeBase64Flexible(payload); err == nil && utf8.Valid(b) {
-			text = strings.TrimSpace(string(b))
+			text = string(b)
 		}
 	}
 	return sanitizeSubscriptionAnnouncement(strings.ReplaceAll(text, `\n`, "\n"))
