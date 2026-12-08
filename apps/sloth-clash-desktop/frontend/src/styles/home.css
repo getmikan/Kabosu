@@ -487,7 +487,11 @@
 }
 .shell[data-theme="dark"] .homeAnnouncement {
   /* m3e's dark scheme keeps tertiary-container light; tint the surface instead. */
-  background: color-mix(in srgb, var(--tertiary) 22%, var(--surface-container-high));
+  background: color-mix(
+    in srgb,
+    var(--tertiary) 22%,
+    var(--surface-container-high)
+  );
   color: var(--on-surface);
 }
 .homeAnnouncementIcon svg {
