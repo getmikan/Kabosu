@@ -25,12 +25,17 @@ const (
 	// FeaturesHeader lists, comma-separated, the extensions of the subscription fetch the app
 	// shows.
 	FeaturesHeader = "X-Mikan-Features"
-	// Features is what Kabosu asks for: the server groups (X-Mikan-Groups) and the connections'
-	// version (ConnHeader).
-	Features = "groups, conn"
+	// Features is what Kabosu asks for: the server groups (X-Mikan-Groups), the connections'
+	// version (ConnHeader) and the server sections (SectionsHeader).
+	Features = "groups, conn, sections"
 	// ConnHeader is the version of the servers a subscription fetch carries, "<n>.<16 hex>": the
 	// since of GET changes.
 	ConnHeader = "X-Mikan-Conn"
+	// SectionsHeader is the sections the panel gathers the servers into (mikan #347), JSON v1
+	// in base64: the profile has a select group for each, and its main group lists those groups
+	// in place of the sections' servers. Only a fetch of the profile carries it, and only when
+	// the client has servers in sections.
+	SectionsHeader = "X-Mikan-Sections"
 	// AppID is Kabosu in the panel's catalog of apps.
 	AppID = "kabosu"
 	// fallbackVersion stands in for a version the panel would refuse, so the request still

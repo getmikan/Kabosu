@@ -84,7 +84,8 @@ func truncateHeaderValue(s string, maxRunes int) string {
 //
 // X-Mikan-App names Kabosu to a mikan panel on every request: the panel then
 // serves the profile as for Citrus whatever the User-Agent says. X-Mikan-Features
-// asks for the server groups and the connections' version (X-Mikan-Conn).
+// asks for the server groups, the connections' version (X-Mikan-Conn) and the
+// server sections (X-Mikan-Sections).
 func applySubscriptionIdentityHeaders(req *http.Request) {
 	if req == nil {
 		return
