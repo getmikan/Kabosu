@@ -4,10 +4,14 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { I18nextProvider } from 'react-i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
 
+import type { main } from '../api/models'
 import en from '../locales/en.json'
 import homeCss from '../styles/home.css?raw'
+import { activeNodeOf } from '../utils/activeNode'
+import { extractNodeFlagIso } from '../utils/proxyNames'
+import { sectionView } from '../utils/sections'
 
-import { SubscriptionAnnouncement } from './Home'
+import { HomePage, SubscriptionAnnouncement } from './Home'
 
 const i18n = createInstance()
 beforeAll(async () => {
@@ -61,5 +65,143 @@ describe('subscription announcement on Home', () => {
       Number(new RegExp(`${prop}:\\s*(\\d+)px`).exec(rule)?.[1])
     expect(rule).toMatch(/white-space:\s*pre-wrap/)
     expect(px('max-height')).toBeGreaterThanOrEqual(5 * px('line-height'))
+  })
+})
+
+// A profile a mikan panel made with sections: the main group lists the
+// sections' groups, "Для игр" before "Быстрые", against the header's order.
+const groups = [
+  {
+    name: 'VPN',
+    type: 'Selector',
+    proxies: ['Авто', 'srv-free', 'Для игр', 'Быстрые'],
+    selected: 'Быстрые',
+  },
+  {
+    name: 'Авто',
+    type: 'URLTest',
+    proxies: ['srv-free'],
+    selected: 'srv-free',
+  },
+  {
+    name: 'Для игр',
+    type: 'Selector',
+    proxies: ['🇩🇪 Game'],
+    selected: '🇩🇪 Game',
+  },
+  {
+    name: 'Быстрые',
+    type: 'Selector',
+    proxies: ['🇳🇱 Vision', '🇳🇱 XHTTP'],
+    selected: '🇳🇱 XHTTP',
+  },
+]
+const sections = sectionView(
+  {
+    main: 'VPN',
+    sections: [
+      { id: 3, name: 'Быстрые', group: 'Быстрые' },
+      { id: 5, name: 'Игры', group: 'Для игр' },
+    ],
+  } as main.MikanSections,
+  groups,
+)
+
+// Home with its picker on group, as App gives it the groups and its node.
+function home(group: string) {
+  const activeNode = activeNodeOf(groups, group, sections)
+  const server = activeNode.split(' -> ').pop() ?? ''
+  return render(
+    <HomePage
+      state={{ connection: { status: 'connected' }, mode: { current: 'rule' } }}
+      activeProfile={{ id: 'p1', type: 'subscription', name: 'Mikan' }}
+      service={null}
+      linkToast=""
+      error={null}
+      updateSnap={null}
+      homeUpdateTooltip=""
+      homeAlertTooltip=""
+      hasAnyProfile
+      displayMode="rule"
+      displayTraffic="proxy"
+      connectBusy={false}
+      connectVisual="connected"
+      connectionLabel="Protected"
+      showProtectedBadge
+      homeTrafficHealthSubtitle=""
+      nodePickerGroup={groups.find((g) => g.name === group)}
+      proxyGroups={groups}
+      sections={sections}
+      pickerGroupName={group}
+      activeNode={activeNode}
+      activeNodeVisual={{ iso: extractNodeFlagIso(server), text: server }}
+      showBuiltinProxyGroups={false}
+      onOpenOperator={noop}
+      onOpenImport={noop}
+      onOpenSupport={noop}
+      onOpenUpdate={noop}
+      onOpenProfiles={noop}
+      onOpenProxies={noop}
+      onRefreshProfile={noop}
+      profileRefreshBusy={false}
+      onSetMode={noop}
+      onSwitchTraffic={noop}
+      onConnectClick={noop}
+      onDisconnectClick={noop}
+      onInstallService={noop}
+      onRefreshService={noop}
+      onSelectGroup={noop}
+      onSelectNode={noop}
+    />,
+  )
+}
+
+// The options of a picker on Home: [value, the text it shows].
+const options = (html: string, picker: string) => {
+  const field = html.split(`class="m3Field ${picker}"`)[1] ?? ''
+  const select = field.split('</m3e-form-field>')[0]
+  return [
+    ...select.matchAll(/<m3e-option value="([^"]*)"[^>]*>(.*?)<\/m3e-option>/g),
+  ].map((m) => [m[1], m[2].replace(/<[^>]+>/g, '')])
+}
+
+const statusRow = (html: string, label: string) =>
+  new RegExp(`>${label}</span><div class="statusRowValue">(.*?)</div>`)
+    .exec(html)?.[1]
+    ?.replace(/<[^>]+>/g, '')
+
+describe('server sections on Home', () => {
+  it('offers the sections’ groups in the header’s order under their names', () => {
+    expect(options(home('VPN'), 'homePickerGroup')).toEqual([
+      ['VPN', 'VPN'],
+      ['Авто', 'Авто'],
+      ['Быстрые', 'Быстрые'],
+      ['Для игр', 'Игры'],
+    ])
+  })
+
+  it('shows each section in the main group as the server it takes', () => {
+    const html = home('VPN')
+    expect(options(html, 'homePickerNode')).toEqual([
+      ['Авто', 'Авто'],
+      ['srv-free', 'srv-free'],
+      ['Быстрые', 'Быстрые · XHTTP'],
+      ['Для игр', 'Игры · Game'],
+    ])
+    expect(statusRow(html, en.ui.home.activeNode)).toBe('🇳🇱 XHTTP')
+  })
+
+  it('names the section the picker is on', () => {
+    const html = home('Для игр')
+    expect(statusRow(html, en.ui.home.pickGroup)).toBe('Игры')
+    expect(options(html, 'homePickerNode')).toEqual([['🇩🇪 Game', 'Game']])
+  })
+
+  it('offers to point the main group at the section it does not point at', () => {
+    // The select cannot pick the server it shows again; the button can.
+    const button = `aria-label="${en.panel.useSection.replace('{{main}}', 'VPN')}"`
+    expect(home('Для игр')).toContain(button)
+    expect(home('Быстрые')).not.toContain(button)
+    expect(home('VPN')).not.toContain(button)
   })
 })

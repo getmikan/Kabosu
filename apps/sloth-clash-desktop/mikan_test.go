@@ -31,7 +31,7 @@ func TestMikanBaseIdentityHeaders(t *testing.T) {
 		if got := req.Header.Get(mikanapi.AppHeader); got != "kabosu/"+AppVersion {
 			t.Fatalf("X-Mikan-App = %q", got)
 		}
-		if got := req.Header.Get(mikanapi.FeaturesHeader); got != "groups, conn" {
+		if got := req.Header.Get(mikanapi.FeaturesHeader); got != "groups, conn, sections" {
 			t.Fatalf("X-Mikan-Features = %q", got)
 		}
 		if req.Header.Get("User-Agent") != "kabosu://" || req.Header.Get("x-device-os") == "" {

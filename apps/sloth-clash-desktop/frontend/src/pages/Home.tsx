@@ -22,13 +22,40 @@ import {
 import { formatSpeedKbps } from '../utils/format'
 import {
   decodeSubscriptionAnnouncementDisplay,
-  extractNodeFlagIso,
   filterProxyNodesForDisplay,
   isUnsafeGroupName,
   proxyNodeLabelBesideFlag,
 } from '../utils/proxyNames'
+import {
+  groupNameOf,
+  groupTitle,
+  orderBySections,
+  pickShown,
+  sectionReuse,
+  type SectionView,
+} from '../utils/sections'
 
 import '../styles/home.css'
+
+// A node of the Home picker; a section's group shows the server picked in it,
+// the one the traffic takes.
+function NodeLabel({
+  sections,
+  groups,
+  node,
+}: {
+  sections: SectionView | null
+  groups: any[]
+  node: string
+}) {
+  const shown = pickShown(sections, groups, node, proxyNodeLabelBesideFlag)
+  return (
+    <span className="flagValue">
+      <FlagMark iso2={shown.iso} width={16} height={11} />
+      {shown.text}
+    </span>
+  )
+}
 
 // Provider notice shown inside the subscription card, right under the quota
 // numbers it usually talks about. Height-bounded with internal scroll so a
@@ -199,6 +226,7 @@ export function HomePage({
   homeTrafficHealthSubtitle,
   nodePickerGroup,
   proxyGroups,
+  sections,
   pickerGroupName,
   activeNode,
   activeNodeVisual,
@@ -245,6 +273,8 @@ export function HomePage({
   nodePickerGroup: any
   /** Live groups, or the profile's own groups while the core is off. */
   proxyGroups: any[]
+  /** The panel's sections the groups have (sectionView); null without them. */
+  sections: SectionView | null
   /** Group the Home picker edits (user pick or first selector). */
   pickerGroupName: string
   activeNode: string
@@ -351,9 +381,9 @@ export function HomePage({
       .join(' · ') || undefined
   const ruleMode = String(state?.mode?.current ?? '') === 'rule'
 
-  const groupOptions = proxyGroups
+  const groupOptions = orderBySections(sections, proxyGroups, groupNameOf)
     .filter((g: any) => {
-      const name = String(g?.name ?? '')
+      const name = groupNameOf(g)
       if (isUnsafeGroupName(name)) return false
       // GLOBAL is mihomo's catch-all selector used only in Global mode; in
       // Rule mode it is dead weight and confuses the active-group pick.
@@ -361,22 +391,30 @@ export function HomePage({
         return false
       return true
     })
-    .map((g: any) => ({ value: String(g.name), label: String(g.name) }))
+    .map((g: any) => ({
+      value: groupNameOf(g),
+      label: groupTitle(sections, groupNameOf(g)),
+    }))
   const nodeOptions = nodePickerGroup
-    ? filterProxyNodesForDisplay(
-        (nodePickerGroup.proxies ?? []) as string[],
-        showBuiltinProxyGroups,
-        String(nodePickerGroup.selected ?? ''),
+    ? orderBySections(
+        sections,
+        filterProxyNodesForDisplay(
+          (nodePickerGroup.proxies ?? []) as string[],
+          showBuiltinProxyGroups,
+          String(nodePickerGroup.selected ?? ''),
+        ),
+        (p) => p,
       ).map((p: string) => ({
         value: p,
-        label: (
-          <span className="flagValue">
-            <FlagMark iso2={extractNodeFlagIso(p)} width={16} height={11} />
-            {proxyNodeLabelBesideFlag(p)}
-          </span>
-        ),
+        label: <NodeLabel sections={sections} groups={proxyGroups} node={p} />,
       }))
     : []
+  // The picker is on a section the main group does not point at: the select
+  // cannot pick its server again (no change for the same value), the button
+  // can, and that points the main group there.
+  const reuse = nodePickerGroup
+    ? sectionReuse(sections, proxyGroups, groupNameOf(nodePickerGroup))
+    : null
 
   return (
     <div className="home" data-connected={connected}>
@@ -580,6 +618,16 @@ export function HomePage({
                 }}
               />
             ) : null}
+            {reuse ? (
+              <IconButton
+                className="homePickerReuse"
+                variant="tonal"
+                size="medium"
+                icon="altRoute"
+                label={t('panel.useSection', { main: sections?.main ?? '' })}
+                onClick={() => onSelectNode(...reuse)}
+              />
+            ) : null}
             <IconButton
               variant="tonal"
               size="medium"
@@ -729,7 +777,7 @@ export function HomePage({
                 </div>
               ) : null}
               <StatusRow label={t('ui.home.pickGroup')}>
-                <strong>{pickerGroupName || '—'}</strong>
+                <strong>{groupTitle(sections, pickerGroupName) || '—'}</strong>
               </StatusRow>
               <StatusRow label={t('ui.home.activeNode')}>
                 <FlagValue

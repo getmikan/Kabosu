@@ -1753,7 +1753,7 @@ func pullProxyGroupsFromCore(listen, secret string) ([]ProxyGroup, error) {
 			ChainError: p.ChainError,
 		})
 	}
-	sort.Slice(groups, func(i, j int) bool { return groups[i].Name < groups[j].Name })
+	sortProxyGroupsAsProfile(groups)
 	return groups, nil
 }
 

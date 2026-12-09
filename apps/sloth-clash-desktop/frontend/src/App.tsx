@@ -170,7 +170,10 @@ import { SPOTLIGHT_TOUR_STEP_COUNT } from './spotlightTourConfig'
 import type { CompactSettings, ImportModalReason, Screen } from './types/app'
 import { Button, IconButton, Segmented } from './ui/M3'
 import { normalizeHex, resolveAccent } from './utils/accent'
+import { activeNodeOf } from './utils/activeNode'
 import { decodeUnicodeEscapes, extractNodeFlagIso } from './utils/proxyNames'
+import { picksFor, sectionView, sendPicks } from './utils/sections'
+import { serialJobs } from './utils/serial'
 import {
   applyUiScale,
   DEFAULT_SETTINGS,
@@ -1574,11 +1577,15 @@ function App() {
     [state?.proxy?.groups],
   )
   const onOfflinePicksApplied = useCallback(() => void refresh(), [refresh])
+  // Picks reach the core one job after another: a pick in a section moves the
+  // main group as a second step, which a quicker pick must not cut into.
+  const [proxyJobs] = useState(() => serialJobs())
   const offlineProxy = useOfflineProxyGroups({
     profileId: String(state?.profile?.activeProfileId ?? ''),
     coreRunning: liveConnected,
     liveGroups,
     onApplied: onOfflinePicksApplied,
+    enqueue: proxyJobs,
   })
   // Live groups while connected; the profile's own groups before Connect, so
   // servers can be browsed and picked without a running core.
@@ -1606,33 +1613,37 @@ function App() {
     state?.proxy?.lastGoodGroup,
     proxyGroups,
   ])
-  const { rememberPick } = offlineProxy
+  // The sections of a mikan panel's subscription the groups have (#347).
+  const sections = useMemo(
+    () => sectionView(activeProfile?.panel?.sections, proxyGroups),
+    [activeProfile?.panel?.sections, proxyGroups],
+  )
+  const { rememberPicks } = offlineProxy
   const selectNode = useCallback(
     (group: string, node: string) => {
-      // Remembered either way: offline it is applied on Connect, online it
-      // keeps the offline list in sync with what the user last chose.
-      rememberPick(group, node)
-      if (liveConnected) void run(() => SetProxyNode(group, node))
+      // A server inside a section also points the main group at the section.
+      const picks = picksFor(sections, proxyGroups, group, node)
+      // Offline the picks wait for Connect.
+      if (!liveConnected) {
+        rememberPicks(picks)
+        return
+      }
+      // Live, every pick is sent, even one the groups show as made already:
+      // they may lag behind the picks still in line, and a pick sent twice
+      // changes nothing. Each is remembered once the core took it, so a
+      // refused one is not pushed again at the next Connect.
+      void proxyJobs(() =>
+        run(() => sendPicks(picks, SetProxyNode, rememberPicks)),
+      )
     },
 
-    [liveConnected, rememberPick],
+    [liveConnected, rememberPicks, sections, proxyGroups, proxyJobs],
   )
 
-  const activeNode = useMemo(() => {
-    const groups = proxyGroups
-    const activeGroup = pickerGroupName
-    if (!activeGroup || groups.length === 0) return ''
-    const g = groups.find((x) => String(x?.name ?? '') === activeGroup)
-    if (!g) return ''
-    const selected = String(g?.selected ?? '').trim()
-    if (!selected) return ''
-    if (activeGroup === 'GLOBAL') {
-      const sub = groups.find((x) => String(x?.name ?? '') === selected)
-      const leaf = String(sub?.selected ?? '').trim()
-      return leaf ? `${selected} -> ${leaf}` : selected
-    }
-    return selected
-  }, [pickerGroupName, proxyGroups])
+  const activeNode = useMemo(
+    () => activeNodeOf(proxyGroups, pickerGroupName, sections),
+    [pickerGroupName, proxyGroups, sections],
+  )
 
   const activeNodeVisual = useMemo(() => {
     const raw = decodeUnicodeEscapes(String(activeNode ?? '')).trim()
@@ -2373,6 +2384,7 @@ function App() {
                     homeTrafficHealthSubtitle={homeTrafficHealthSubtitle}
                     nodePickerGroup={nodePickerGroup}
                     proxyGroups={proxyGroups}
+                    sections={sections}
                     pickerGroupName={pickerGroupName}
                     activeNode={activeNode}
                     activeNodeVisual={activeNodeVisual}
@@ -2421,6 +2433,10 @@ function App() {
                 ) : null}
                 {screen === 'proxies' ? (
                   <ProxiesPage
+                    panel={activeProfile?.panel}
+                    profileID={activeProfile?.id}
+                    hideGlobalMode={brandManifest?.hideGlobalMode}
+                    sections={sections}
                     groups={proxyGroups}
                     activeGroup={state?.proxy?.activeGroup ?? ''}
                     connectionStatus={state?.connection?.status ?? ''}

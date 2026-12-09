@@ -26,6 +26,7 @@ type SubscriptionPanel struct {
 	HwidMaxDevicesReached *bool          `json:"hwidMaxDevicesReached,omitempty"`
 	HwidLimit             *bool          `json:"hwidLimit,omitempty"`
 	Groups                *MikanGroups   `json:"groups,omitempty"`
+	Sections              *MikanSections `json:"sections,omitempty"`
 	Brand                 *BrandManifest `json:"brand,omitempty"`
 	// Mikan: the response carried X-Mikan-* headers, so the subscription comes from a
 	// mikan panel, which keeps endpoints for its apps under the link (mikanapi).
@@ -64,17 +65,72 @@ func panelBool(raw string) *bool {
 	return nil
 }
 
-func parseMikanGroups(raw string) *MikanGroups {
+// The bounds of the panel's headers for its apps (X-Mikan-Groups, X-Mikan-Sections).
+const (
+	maxMikanHeaderJSON = 64 * 1024 // bytes of the JSON a header carries
+	maxMikanEntries    = 64        // groups or sections read from one header
+	maxMikanLabelRunes = 64        // a group's or a section's name as the app shows it
+	maxMikanProxies    = 4096      // servers named for one group or section
+	maxMikanProfileKey = 1024      // bytes of a server's or a group's name in the profile
+)
+
+// mikanHeaderJSON returns the JSON a panel's header for its apps carries: "base64:" and the
+// JSON in base64, or the JSON itself. False for an empty or oversized value and bad base64.
+func mikanHeaderJSON(raw string) ([]byte, bool) {
 	raw = brandRawValue(raw)
-	if len(raw) == 0 || len(raw) > 64*1024 {
-		return nil
+	if len(raw) == 0 || len(raw) > maxMikanHeaderJSON {
+		return nil, false
 	}
 	if strings.HasPrefix(strings.ToLower(raw), "base64:") {
 		b, err := decodeBase64Flexible(strings.TrimSpace(raw[7:]))
 		if err != nil {
-			return nil
+			return nil, false
 		}
-		raw = string(b)
+		return b, true
+	}
+	return []byte(raw), true
+}
+
+// mikanLabel is a group's or a section's name as the app shows it: without control
+// characters, trimmed, at most maxMikanLabelRunes runes; "" when nothing is left of it.
+func mikanLabel(name string) string {
+	r := []rune(strings.TrimSpace(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, name)))
+	return string(r[:min(len(r), maxMikanLabelRunes)])
+}
+
+// mikanProfileKey is the name of a server or a group in the profile, kept byte for byte so it
+// still finds them there; "" when it is blank or longer than any the app keeps.
+func mikanProfileKey(name string) string {
+	if strings.TrimSpace(name) == "" || len(name) > maxMikanProfileKey {
+		return ""
+	}
+	return name
+}
+
+// mikanProxyNames keeps the first maxMikanProxies servers' names a header lists, without the
+// ones mikanProfileKey drops.
+func mikanProxyNames(names []string) []string {
+	var out []string
+	for _, p := range names {
+		if len(out) == maxMikanProxies {
+			break
+		}
+		if mikanProfileKey(p) != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func parseMikanGroups(raw string) *MikanGroups {
+	b, ok := mikanHeaderJSON(raw)
+	if !ok {
+		return nil
 	}
 	var wire struct {
 		V        int   `json:"v"`
@@ -91,30 +147,22 @@ func parseMikanGroups(raw string) *MikanGroups {
 			Proxies []string `json:"proxies"`
 		} `json:"groups"`
 	}
-	if json.Unmarshal([]byte(raw), &wire) != nil || wire.V != 1 {
+	if json.Unmarshal(b, &wire) != nil || wire.V != 1 {
 		return nil
 	}
 	out := &MikanGroups{ResetsAt: max(0, wire.ResetsAt), Groups: []MikanServerGroup{}}
 	for i, g := range wire.Groups {
-		if i >= 64 {
+		if i >= maxMikanEntries {
 			break
 		}
 		if g.Mode != "own" && g.Mode != "unlimited" && g.Mode != "main" {
 			continue
 		}
-		name := []rune(strings.TrimSpace(strings.Map(func(r rune) rune {
-			if unicode.IsControl(r) {
-				return -1
-			}
-			return r
-		}, g.Name)))
-		if len(name) == 0 {
+		name := mikanLabel(g.Name)
+		if name == "" {
 			continue
 		}
-		if len(name) > 64 {
-			name = name[:64]
-		}
-		group := MikanServerGroup{ID: g.ID, Name: string(name), Mode: g.Mode, Used: max(0, g.Used)}
+		group := MikanServerGroup{ID: g.ID, Name: name, Mode: g.Mode, Used: max(0, g.Used)}
 		if g.Mode == "main" {
 			group.Used = 0
 		}
@@ -128,14 +176,7 @@ func parseMikanGroups(raw string) *MikanGroups {
 			group.Extra = max(0, g.Extra)
 			group.Exhausted = g.State == "exhausted"
 		}
-		for _, p := range g.Proxies {
-			if strings.TrimSpace(p) != "" && len(p) <= 1024 {
-				group.Proxies = append(group.Proxies, p)
-			}
-			if len(group.Proxies) >= 4096 {
-				break
-			}
-		}
+		group.Proxies = mikanProxyNames(g.Proxies)
 		out.Groups = append(out.Groups, group)
 	}
 	return out
@@ -153,7 +194,8 @@ func parseSubscriptionPanel(subURL string, h http.Header) *SubscriptionPanel {
 		HwidActive:       panelBool(h.Get("x-hwid-active")), HwidNotSupported: panelBool(h.Get("x-hwid-not-supported")),
 		HwidMaxDevicesReached: panelBool(h.Get("x-hwid-max-devices-reached")), HwidLimit: panelBool(h.Get("x-hwid-limit")),
 		Groups: parseMikanGroups(h.Get("X-Mikan-Groups")), Brand: parseBrandManifest(h.Get),
-		Mikan: mikanapi.IsPanel(h), MikanConn: mikanapi.ConnOf(h),
+		Sections: parseMikanSections(h.Get(mikanapi.SectionsHeader)),
+		Mikan:    mikanapi.IsPanel(h), MikanConn: mikanapi.ConnOf(h),
 	}
 	if n, err := strconv.Atoi(brandRawValue(headerFirstNonEmpty(h, []string{"Profile-Update-Interval", "Update-Interval", "X-Profile-Update-Interval"}))); err == nil && n >= 1 && n <= 720 {
 		p.UpdateIntervalMinutes = n * 60

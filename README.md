@@ -31,7 +31,7 @@ Kabosu is a client: bring your own subscription, share links or local configurat
 
 The green Material 3 Expressive interface uses local Roboto Flex and official Material Symbols. Native Citrus handles REALITY, provider overrides and group health checks. See [core compatibility notes](core/citrus/README.md) before migrating older profiles.
 
-Panel response headers follow MikanApp: branding, account links, subscription policies and server-group quotas. See [the header reference](docs/PANEL_HEADERS_ru.md).
+Panel response headers follow MikanApp: branding, account links, subscription policies, server-group quotas and server sections. See [the header reference](docs/PANEL_HEADERS_ru.md).
 
 ## Downloads
 
