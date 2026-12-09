@@ -613,7 +613,7 @@ export function HomePage({
                 value={String(nodePickerGroup.selected ?? '')}
                 options={nodeOptions}
                 onChange={(p) => {
-                  if (p && (p !== nodePickerGroup.selected || reuse))
+                  if (p && p !== nodePickerGroup.selected)
                     onSelectNode(String(nodePickerGroup.name), p)
                 }}
               />
