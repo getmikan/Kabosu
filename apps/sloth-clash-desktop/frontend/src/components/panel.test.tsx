@@ -26,21 +26,23 @@ describe('panel headers in the desktop UI', () => {
   it('shows native quota, packages, reset and exhaustion with a billing action', () => {
     const html = render(
       <ServerGroups
-        metadata={{
-          resetsAt: 1793491200,
-          groups: [
-            {
-              id: 3,
-              name: 'Premium',
-              mode: 'own',
-              used: 1024,
-              left: 0,
-              limit: 1024,
-              extra: 128,
-              exhausted: true,
-            },
-          ],
-        } as main.MikanGroups}
+        metadata={
+          {
+            resetsAt: 1793491200,
+            groups: [
+              {
+                id: 3,
+                name: 'Premium',
+                mode: 'own',
+                used: 1024,
+                left: 0,
+                limit: 1024,
+                extra: 128,
+                exhausted: true,
+              },
+            ],
+          } as main.MikanGroups
+        }
         pageUrl="https://billing.example.test"
         onOpen={vi.fn()}
       />,
@@ -53,18 +55,20 @@ describe('panel headers in the desktop UI', () => {
   it('escapes operator-controlled labels', () => {
     const html = render(
       <ServerGroups
-        metadata={{
-          groups: [
-            {
-              id: 1,
-              name: '<script>alert(1)</script>',
-              mode: 'unlimited',
-              used: 0,
-              extra: 0,
-              exhausted: false,
-            },
-          ],
-        } as main.MikanGroups}
+        metadata={
+          {
+            groups: [
+              {
+                id: 1,
+                name: '<script>alert(1)</script>',
+                mode: 'unlimited',
+                used: 0,
+                extra: 0,
+                exhausted: false,
+              },
+            ],
+          } as main.MikanGroups
+        }
         onOpen={vi.fn()}
       />,
     )

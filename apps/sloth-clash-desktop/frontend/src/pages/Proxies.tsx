@@ -570,181 +570,193 @@ function ProxyGroupsAccordion({
                     exit={{ height: 0, opacity: 0 }}
                     transition={{ type: 'spring', stiffness: 380, damping: 38 }}
                   >
-                <div className="pxBody">
-                  <div className="pxActions">
-                    <Button
-                      variant="tonal"
-                      icon="speed"
-                      busy={Boolean(proxyDelayBusy[pingKey])}
-                      disabled={!connected}
-                      title={t('ui.proxies.pingAll')}
-                      onClick={() => onPingAll(name, allProxies)}
-                    >
-                      {t('ui.proxies.pingAllShort')}
-                    </Button>
-                    {!readOnly ? (
-                      <Button
-                        variant="outlined"
-                        icon="check"
-                        title={t('ui.proxies.selectFastest')}
-                        disabled={
-                          !fastestNode(allProxies, proxyDelayMap, proxyDelayErr)
-                        }
-                        onClick={() => {
-                          const f = fastestNode(
-                            allProxies,
-                            proxyDelayMap,
-                            proxyDelayErr,
-                          )
-                          if (f && f !== selected) onSelectNode(name, f)
-                        }}
-                      >
-                        {t('ui.proxies.fastest')}
-                      </Button>
-                    ) : null}
-                    <Select
-                      className="pxSort"
-                      disabled={isChain}
-                      value={sortMode}
-                      onChange={(next) => setSortMode(next as SortMode)}
-                      ariaLabel={t('ui.proxies.sortLabel')}
-                      options={[
-                        { value: 'default', label: t('ui.proxies.sortDefault') },
-                        { value: 'latency', label: t('ui.proxies.sortLatency') },
-                        { value: 'name', label: t('ui.proxies.sortName') },
-                      ]}
-                    />
-                    <Button
-                      variant={hideDead ? 'tonal' : 'outlined'}
-                      toggle
-                      selected={hideDead}
-                      aria-label={t('ui.proxies.hideDead')}
-                      onClick={() => setHideDead((v) => !v)}
-                    >
-                      {t('ui.proxies.hideDead')}
-                    </Button>
-                    <Button
-                      variant="outlined"
-                      title={t('ui.proxies.density')}
-                      onClick={() =>
-                        setDensity((d) =>
-                          d === 'compact' ? 'comfortable' : 'compact',
-                        )
-                      }
-                    >
-                      {density === 'compact'
-                        ? t('ui.proxies.densityComfortable')
-                        : t('ui.proxies.densityCompact')}
-                    </Button>
-                    <TextField
-                      className="pxNodeSearch"
-                      leadingIcon="search"
-                      value={nodeSearch}
-                      onChange={setNodeSearch}
-                      placeholder={t('ui.proxies.searchNode')}
-                      ariaLabel={t('ui.proxies.searchNode')}
-                    />
-                  </div>
+                    <div className="pxBody">
+                      <div className="pxActions">
+                        <Button
+                          variant="tonal"
+                          icon="speed"
+                          busy={Boolean(proxyDelayBusy[pingKey])}
+                          disabled={!connected}
+                          title={t('ui.proxies.pingAll')}
+                          onClick={() => onPingAll(name, allProxies)}
+                        >
+                          {t('ui.proxies.pingAllShort')}
+                        </Button>
+                        {!readOnly ? (
+                          <Button
+                            variant="outlined"
+                            icon="check"
+                            title={t('ui.proxies.selectFastest')}
+                            disabled={
+                              !fastestNode(
+                                allProxies,
+                                proxyDelayMap,
+                                proxyDelayErr,
+                              )
+                            }
+                            onClick={() => {
+                              const f = fastestNode(
+                                allProxies,
+                                proxyDelayMap,
+                                proxyDelayErr,
+                              )
+                              if (f && f !== selected) onSelectNode(name, f)
+                            }}
+                          >
+                            {t('ui.proxies.fastest')}
+                          </Button>
+                        ) : null}
+                        <Select
+                          className="pxSort"
+                          disabled={isChain}
+                          value={sortMode}
+                          onChange={(next) => setSortMode(next as SortMode)}
+                          ariaLabel={t('ui.proxies.sortLabel')}
+                          options={[
+                            {
+                              value: 'default',
+                              label: t('ui.proxies.sortDefault'),
+                            },
+                            {
+                              value: 'latency',
+                              label: t('ui.proxies.sortLatency'),
+                            },
+                            { value: 'name', label: t('ui.proxies.sortName') },
+                          ]}
+                        />
+                        <Button
+                          variant={hideDead ? 'tonal' : 'outlined'}
+                          toggle
+                          selected={hideDead}
+                          aria-label={t('ui.proxies.hideDead')}
+                          onClick={() => setHideDead((v) => !v)}
+                        >
+                          {t('ui.proxies.hideDead')}
+                        </Button>
+                        <Button
+                          variant="outlined"
+                          title={t('ui.proxies.density')}
+                          onClick={() =>
+                            setDensity((d) =>
+                              d === 'compact' ? 'comfortable' : 'compact',
+                            )
+                          }
+                        >
+                          {density === 'compact'
+                            ? t('ui.proxies.densityComfortable')
+                            : t('ui.proxies.densityCompact')}
+                        </Button>
+                        <TextField
+                          className="pxNodeSearch"
+                          leadingIcon="search"
+                          value={nodeSearch}
+                          onChange={setNodeSearch}
+                          placeholder={t('ui.proxies.searchNode')}
+                          ariaLabel={t('ui.proxies.searchNode')}
+                        />
+                      </div>
 
-                  {readOnly ? (
-                    <p className="muted small pxAutoHint">
-                      {t(
-                        isChain
-                          ? 'ui.proxies.chainHint'
-                          : 'ui.proxies.autoGroupHint',
-                      )}
-                      {isChain && g.chainAlive === false
-                        ? ` ${g.failedHop || ''}: ${g.chainError || t('ui.proxies.chainFailed')}`
-                        : ''}
-                    </p>
-                  ) : null}
-
-                  <div
-                    className={`pxGrid stagger${density === 'compact' ? ' compact' : ''}`}
-                  >
-                    {nodes.map((p: string, ni: number) => {
-                      const active = selected === p
-                      const iso = extractNodeFlagIso(p)
-                      const rawErr = proxyDelayErr[p]
-                      const shortErr = shortProxyDelayError(rawErr)
-                      const ms = proxyDelayMap[p] ?? 0
-                      const band = delayBand(ms)
-                      const titleParts: string[] = []
-                      if (readOnly)
-                        titleParts.push(
-                          t(
+                      {readOnly ? (
+                        <p className="muted small pxAutoHint">
+                          {t(
                             isChain
                               ? 'ui.proxies.chainHint'
                               : 'ui.proxies.autoGroupHint',
-                          ),
-                        )
-                      else titleParts.push(p)
-                      if (rawErr) titleParts.push(String(rawErr))
-                      return (
-                        <button
-                          key={p}
-                          type="button"
-                          ref={active ? activeCardRef : undefined}
-                          className={`pxNode${active ? ' active' : ''}${readOnly ? ' readonly' : ''}`}
-                          style={{ '--i': ni } as CSSProperties}
-                          title={titleParts.join(' — ')}
-                          disabled={readOnly}
-                          onClick={() => {
-                            if (!p || active || readOnly) return
-                            onSelectNode(name, p)
-                          }}
-                        >
-                          <div className="pxNodeTop">
-                            <FlagMark iso2={iso} width={16} height={12} />
-                            <span className="pxNodeName">
-                              {isChain ? `${allProxies.indexOf(p) + 1}. ` : ''}
-                              {nodeDisplayName(p)}
-                            </span>
-                          </div>
-                          <div className="pxNodeBottom">
-                            <div className="pxNodeTags">
-                              {quotaByProxy.has(p) ? (
-                                <span
-                                  className="pxNodeTag"
-                                  title={
-                                    quotaByProxy.get(p)?.exhausted
-                                      ? t('panel.exhausted')
-                                      : undefined
-                                  }
-                                >
-                                  {quotaByProxy.get(p)?.name}
-                                </span>
-                              ) : null}
-                              {nodeFeatureTags(p).map((tag) => (
-                                <span key={tag} className="pxNodeTag">
-                                  {tag}
-                                </span>
-                              ))}
-                            </div>
-                            <span
-                              className={`pxDelay${shortErr ? ' fail' : band ? ` ${band}` : ''}`}
+                          )}
+                          {isChain && g.chainAlive === false
+                            ? ` ${g.failedHop || ''}: ${g.chainError || t('ui.proxies.chainFailed')}`
+                            : ''}
+                        </p>
+                      ) : null}
+
+                      <div
+                        className={`pxGrid stagger${density === 'compact' ? ' compact' : ''}`}
+                      >
+                        {nodes.map((p: string, ni: number) => {
+                          const active = selected === p
+                          const iso = extractNodeFlagIso(p)
+                          const rawErr = proxyDelayErr[p]
+                          const shortErr = shortProxyDelayError(rawErr)
+                          const ms = proxyDelayMap[p] ?? 0
+                          const band = delayBand(ms)
+                          const titleParts: string[] = []
+                          if (readOnly)
+                            titleParts.push(
+                              t(
+                                isChain
+                                  ? 'ui.proxies.chainHint'
+                                  : 'ui.proxies.autoGroupHint',
+                              ),
+                            )
+                          else titleParts.push(p)
+                          if (rawErr) titleParts.push(String(rawErr))
+                          return (
+                            <button
+                              key={p}
+                              type="button"
+                              ref={active ? activeCardRef : undefined}
+                              className={`pxNode${active ? ' active' : ''}${readOnly ? ' readonly' : ''}`}
+                              style={{ '--i': ni } as CSSProperties}
+                              title={titleParts.join(' — ')}
+                              disabled={readOnly}
+                              onClick={() => {
+                                if (!p || active || readOnly) return
+                                onSelectNode(name, p)
+                              }}
                             >
-                              {proxyDelayBusy[p] ? (
-                                <Loading className="pxDelayLoader" />
-                              ) : shortErr ? (
-                                shortErr
-                              ) : ms > 0 ? (
-                                `${ms} ms`
-                              ) : (
-                                '—'
-                              )}
-                            </span>
-                          </div>
-                        </button>
-                      )
-                    })}
-                    {nodes.length === 0 ? (
-                      <p className="muted small pxNoMatch">
-                        {t('ui.proxies.noNodeMatch')}
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
+                              <div className="pxNodeTop">
+                                <FlagMark iso2={iso} width={16} height={12} />
+                                <span className="pxNodeName">
+                                  {isChain
+                                    ? `${allProxies.indexOf(p) + 1}. `
+                                    : ''}
+                                  {nodeDisplayName(p)}
+                                </span>
+                              </div>
+                              <div className="pxNodeBottom">
+                                <div className="pxNodeTags">
+                                  {quotaByProxy.has(p) ? (
+                                    <span
+                                      className="pxNodeTag"
+                                      title={
+                                        quotaByProxy.get(p)?.exhausted
+                                          ? t('panel.exhausted')
+                                          : undefined
+                                      }
+                                    >
+                                      {quotaByProxy.get(p)?.name}
+                                    </span>
+                                  ) : null}
+                                  {nodeFeatureTags(p).map((tag) => (
+                                    <span key={tag} className="pxNodeTag">
+                                      {tag}
+                                    </span>
+                                  ))}
+                                </div>
+                                <span
+                                  className={`pxDelay${shortErr ? ' fail' : band ? ` ${band}` : ''}`}
+                                >
+                                  {proxyDelayBusy[p] ? (
+                                    <Loading className="pxDelayLoader" />
+                                  ) : shortErr ? (
+                                    shortErr
+                                  ) : ms > 0 ? (
+                                    `${ms} ms`
+                                  ) : (
+                                    '—'
+                                  )}
+                                </span>
+                              </div>
+                            </button>
+                          )
+                        })}
+                        {nodes.length === 0 ? (
+                          <p className="muted small pxNoMatch">
+                            {t('ui.proxies.noNodeMatch')}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
                   </motion.div>
                 ) : null}
               </AnimatePresence>

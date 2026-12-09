@@ -83,7 +83,8 @@ export function useOfflineProxyGroups({
     let cancelled = false
     void GetProfileProxyGroupsBaseline(profileId)
       .then((peek) => {
-        if (!cancelled) setBaseline({ id: profileId, groups: peek?.groups ?? [] })
+        if (!cancelled)
+          setBaseline({ id: profileId, groups: peek?.groups ?? [] })
       })
       .catch(() => {
         if (!cancelled) setBaseline({ id: profileId, groups: [] })
@@ -101,7 +102,9 @@ export function useOfflineProxyGroups({
         const proxies = Array.isArray(g?.proxies)
           ? (g.proxies as unknown[]).map((p) => String(p)).filter(Boolean)
           : []
-        const rawType = String(g?.type ?? '').trim().toLowerCase()
+        const rawType = String(g?.type ?? '')
+          .trim()
+          .toLowerCase()
         const pick = picks[name]
         return {
           name,
