@@ -2421,6 +2421,9 @@ function App() {
                 ) : null}
                 {screen === 'proxies' ? (
                   <ProxiesPage
+                    panel={activeProfile?.panel}
+                    profileID={activeProfile?.id}
+                    hideGlobalMode={brandManifest?.hideGlobalMode}
                     groups={proxyGroups}
                     activeGroup={state?.proxy?.activeGroup ?? ''}
                     connectionStatus={state?.connection?.status ?? ''}

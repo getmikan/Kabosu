@@ -152,9 +152,13 @@ export function ProxiesPage({
   onSelectNode,
   onPingAll,
 }: {
-  panel?: main.SubscriptionPanel
-  profileID?: string
-  hideGlobalMode?: boolean
+  // Required, even when undefined: App rendered the page without them for a
+  // release, and the server groups' filter and labels went missing unnoticed.
+  /** The active profile's panel metadata (server groups, brand layout). */
+  panel: main.SubscriptionPanel | undefined
+  /** Keeps the group layout picked per profile. */
+  profileID: string | undefined
+  hideGlobalMode: boolean | undefined
   groups: any[]
   activeGroup: string
   connectionStatus: string

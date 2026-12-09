@@ -22,6 +22,34 @@ beforeAll(async () => {
 const render = (element: React.ReactNode) =>
   renderToStaticMarkup(<I18nextProvider i18n={i18n}>{element}</I18nextProvider>)
 
+type ProxiesProps = Parameters<typeof ProxiesPage>[0]
+
+// ProxiesPage as App renders it: the panel's props are named by every test,
+// as App has to pass them; the rest are an empty page's.
+const proxiesPage = (
+  props: Partial<ProxiesProps> &
+    Pick<ProxiesProps, 'panel' | 'profileID' | 'hideGlobalMode'>,
+) => (
+  <ProxiesPage
+    groups={[]}
+    activeGroup=""
+    connectionStatus="connected"
+    displayMode="rule"
+    showBuiltin={false}
+    proxyDelayBusy={{}}
+    proxyDelayMap={{}}
+    proxyDelayErr={{}}
+    error={null}
+    onRefreshProxies={vi.fn()}
+    onToggleShowBuiltin={vi.fn()}
+    onSetMode={vi.fn()}
+    onSelectNode={vi.fn()}
+    onSelectGroup={vi.fn()}
+    onPingAll={vi.fn()}
+    {...props}
+  />
+)
+
 describe('panel headers in the desktop UI', () => {
   it('shows native quota, packages, reset and exhaustion with a billing action', () => {
     const html = render(
@@ -107,27 +135,48 @@ describe('panel headers in the desktop UI', () => {
   })
   it('never offers global routing when the operator pins rule mode', () => {
     const html = render(
-      <ProxiesPage
-        groups={[]}
-        activeGroup=""
-        connectionStatus="disconnected"
-        displayMode="rule"
-        showBuiltin={false}
-        proxyDelayBusy={{}}
-        proxyDelayMap={{}}
-        proxyDelayErr={{}}
-        error={null}
-        hideGlobalMode
-        onRefreshProxies={vi.fn()}
-        onToggleShowBuiltin={vi.fn()}
-        onSetMode={vi.fn()}
-        onSelectNode={vi.fn()}
-        onSelectGroup={vi.fn()}
-        onPingAll={vi.fn()}
-      />,
+      proxiesPage({
+        panel: undefined,
+        profileID: undefined,
+        hideGlobalMode: true,
+      }),
     )
     expect(html).not.toContain(`>${ru.ui.common.global}<`)
     expect(html).toContain('Вид групп')
+  })
+  it('labels and filters servers by the panel’s server groups on Proxies', () => {
+    const html = render(
+      proxiesPage({
+        panel: {
+          groups: {
+            groups: [
+              {
+                id: 3,
+                name: 'Premium',
+                mode: 'own',
+                used: 0,
+                extra: 0,
+                exhausted: true,
+                proxies: ['🇳🇱 Vision'],
+              },
+            ],
+          },
+          brand: { proxyGroupLayout: 'dropdown' },
+        } as main.SubscriptionPanel,
+        profileID: 'profile-1',
+        hideGlobalMode: undefined,
+        groups: [
+          {
+            name: 'VPN',
+            type: 'Selector',
+            proxies: ['🇳🇱 Vision', 'srv-free'],
+            selected: 'srv-free',
+          },
+        ],
+      }),
+    )
+    expect(html).toContain(`aria-label="${ru.panel.serverGroups}"`)
+    expect(html).toMatch(/class="pxNodeTag"[^>]*>Premium</)
   })
   it('renders an operator page with account fallback and fixed app attribution', () => {
     const html = render(
