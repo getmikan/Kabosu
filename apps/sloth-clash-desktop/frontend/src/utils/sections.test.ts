@@ -11,6 +11,7 @@ import {
   picksFor,
   sectionEntry,
   sectionName,
+  sectionReuse,
   sectionUnused,
   sectionView,
   sendPicks,
@@ -161,6 +162,19 @@ describe('a pick inside a section', () => {
     expect(sectionUnused(null, groups, 'Для игр')).toBe(false)
   })
 
+  it('can be made again to point the main group at an unused section', () => {
+    expect(sectionReuse(view, groups, 'Для игр')).toEqual([
+      'Для игр',
+      '🇩🇪 Game',
+    ])
+    expect(sectionReuse(view, groups, 'Быстрые')).toBeNull()
+    expect(sectionReuse(view, groups, 'Авто')).toBeNull()
+    const unpicked = groups.map((g) =>
+      g.name === 'Для игр' ? { ...g, selected: '' } : g,
+    )
+    expect(sectionReuse(view, unpicked, 'Для игр')).toBeNull()
+  })
+
   it('leaves a main group alone that cannot pick the section', () => {
     const unlisted = groups.map((g) =>
       g.name === 'VPN' ? { ...g, proxies: ['Авто', 'Быстрые'] } : g,
@@ -215,6 +229,77 @@ describe('sending the picks to the core', () => {
     ).rejects.toThrow('refused Для игр')
     expect(server.got).toEqual(['Для игр=🇩🇪 Game'])
     expect(made).toEqual([])
+  })
+})
+
+describe('the profile of a mikan panel with sections', () => {
+  // The panel's own profile of a client with servers in two sections (its
+  // golden multi-sections_all.clash.yaml) and the header it sends with it.
+  const panelGroups = [
+    {
+      name: 'VPN',
+      type: 'Selector',
+      proxies: ['Auto', '🇳🇱 Нидерланды', '🇺🇸 США', 'srv', 'Быстрые', 'Резерв'],
+      selected: 'Auto',
+    },
+    { name: 'Auto', type: 'Fallback', proxies: ['srv'], selected: 'srv' },
+    { name: '🇳🇱 Нидерланды', type: 'URLTest', proxies: ['srv'] },
+    { name: '🇺🇸 США', type: 'URLTest', proxies: ['srv'] },
+    {
+      name: 'Быстрые',
+      type: 'Selector',
+      proxies: ['🇳🇱 VLESS Vision', 'Особый'],
+      selected: '🇳🇱 VLESS Vision',
+    },
+    {
+      name: 'Резерв',
+      type: 'Selector',
+      proxies: ['🇳🇱 Hysteria2', '🇺🇸 TUIC'],
+      selected: '🇳🇱 Hysteria2',
+    },
+    {
+      name: '🤖 ChatGPT · Claude · Gemini',
+      type: 'Selector',
+      proxies: ['VPN'],
+    },
+    { name: 'PROXY', type: 'Selector', proxies: ['VPN'], hidden: true },
+  ]
+  const panelView = sectionView(
+    {
+      main: 'VPN',
+      sections: [
+        {
+          id: 5,
+          name: 'Быстрые',
+          group: 'Быстрые',
+          proxies: ['🇳🇱 VLESS Vision', 'Особый'],
+        },
+        {
+          id: 3,
+          name: 'Резерв',
+          group: 'Резерв',
+          proxies: ['🇳🇱 Hysteria2', '🇺🇸 TUIC'],
+        },
+      ],
+    } as main.MikanSections,
+    panelGroups,
+  )
+
+  it('keeps its order and points VPN at the section picked in', () => {
+    expect(
+      names(orderBySections(panelView, panelGroups, (g) => g.name)),
+    ).toEqual(names(panelGroups))
+    expect(
+      orderBySections(panelView, panelGroups[0].proxies, (p) => p),
+    ).toEqual(panelGroups[0].proxies)
+    expect(picksFor(panelView, panelGroups, 'Резерв', '🇺🇸 TUIC')).toEqual([
+      ['Резерв', '🇺🇸 TUIC'],
+      ['VPN', 'Резерв'],
+    ])
+    expect(sectionReuse(panelView, panelGroups, 'Быстрые')).toEqual([
+      'Быстрые',
+      '🇳🇱 VLESS Vision',
+    ])
   })
 })
 

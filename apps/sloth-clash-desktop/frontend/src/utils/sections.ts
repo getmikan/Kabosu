@@ -139,6 +139,21 @@ export function picksFor(
 }
 
 /**
+ * The pick that points the main group at group, an unused section's group,
+ * and keeps the server picked in it (Home's "use the section"); null while
+ * the main group points there already, cannot, or group has no server picked.
+ */
+export function sectionReuse(
+  view: SectionView | null,
+  groups: readonly GroupLike[],
+  group: string,
+): ProxyPick | null {
+  if (!sectionUnused(view, groups, group)) return null
+  const server = String(findGroup(groups, group)?.selected ?? '')
+  return server ? [group, server] : null
+}
+
+/**
  * Sends picks to the core one after another, in the order picksFor gives
  * them: a section's server before the main group's move to the section.
  * Stops at the first pick the core refuses and rethrows its error, so the

@@ -196,4 +196,12 @@ describe('server sections on Home', () => {
     expect(statusRow(html, en.ui.home.pickGroup)).toBe('Игры')
     expect(options(html, 'homePickerNode')).toEqual([['🇩🇪 Game', 'Game']])
   })
+
+  it('offers to point the main group at the section it does not point at', () => {
+    // The select cannot pick the server it shows again; the button can.
+    const button = `aria-label="${en.panel.useSection.replace('{{main}}', 'VPN')}"`
+    expect(home('Для игр')).toContain(button)
+    expect(home('Быстрые')).not.toContain(button)
+    expect(home('VPN')).not.toContain(button)
+  })
 })

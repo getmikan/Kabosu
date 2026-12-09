@@ -31,6 +31,7 @@ import {
   groupTitle,
   orderBySections,
   pickShown,
+  sectionReuse,
   type SectionView,
 } from '../utils/sections'
 
@@ -408,6 +409,12 @@ export function HomePage({
         label: <NodeLabel sections={sections} groups={proxyGroups} node={p} />,
       }))
     : []
+  // The picker is on a section the main group does not point at: the select
+  // cannot pick its server again (no change for the same value), the button
+  // can, and that points the main group there.
+  const reuse = nodePickerGroup
+    ? sectionReuse(sections, proxyGroups, groupNameOf(nodePickerGroup))
+    : null
 
   return (
     <div className="home" data-connected={connected}>
@@ -606,9 +613,19 @@ export function HomePage({
                 value={String(nodePickerGroup.selected ?? '')}
                 options={nodeOptions}
                 onChange={(p) => {
-                  if (p && p !== nodePickerGroup.selected)
+                  if (p && (p !== nodePickerGroup.selected || reuse))
                     onSelectNode(String(nodePickerGroup.name), p)
                 }}
+              />
+            ) : null}
+            {reuse ? (
+              <IconButton
+                className="homePickerReuse"
+                variant="tonal"
+                size="medium"
+                icon="altRoute"
+                label={t('panel.useSection', { main: sections?.main ?? '' })}
+                onClick={() => onSelectNode(...reuse)}
               />
             ) : null}
             <IconButton

@@ -1080,7 +1080,8 @@
     "tabs": "列表",
     "dropdown": "下拉列表",
     "section": "分区",
-    "sectionHint": "在此选择服务器也会将 {{main}} 组切换到此分区：流量只有经过它才能到达分区内的服务器。"
+    "sectionHint": "在此选择服务器也会将 {{main}} 组切换到此分区：流量只有经过它才能到达分区内的服务器。",
+    "useSection": "将 {{main}} 组切换到此分区"
   },
   "mikanReach": {
     "title": "服务商获得的信息",
