@@ -1,0 +1,148 @@
+import type { main } from '../api/models'
+
+/** A proxy group as the core lists it, or as the profile has it before Connect. */
+export type GroupLike = {
+  name?: unknown
+  type?: unknown
+  proxies?: unknown
+  selected?: unknown
+}
+
+/** A pick of a node in a group: [group, node]. */
+export type ProxyPick = readonly [group: string, node: string]
+
+/** The section a group of the profile stands for, and its place in the header. */
+export type SectionOfGroup = { name: string; index: number }
+
+/**
+ * The sections of a mikan panel's subscription (X-Mikan-Sections, mikan #347)
+ * as far as the profile has them. A section shows only through its group of
+ * the profile, and the main group counts only if the profile has it: without
+ * them the groups show as for any other subscription.
+ */
+export type SectionView = {
+  /** The main group, which lists the sections' groups; '' if the profile lacks it. */
+  main: string
+  /** The section of each section's group the profile has, by the group's name. */
+  groups: ReadonlyMap<string, SectionOfGroup>
+}
+
+const nameOf = (group: GroupLike | undefined) => String(group?.name ?? '')
+
+const findGroup = (groups: readonly GroupLike[], name: string) =>
+  groups.find((g) => nameOf(g) === name)
+
+/** null when the profile has no group of any section. */
+export function sectionView(
+  sections: main.MikanSections | undefined,
+  groups: readonly GroupLike[],
+): SectionView | null {
+  const present = new Set(groups.map(nameOf))
+  const byGroup = new Map<string, SectionOfGroup>()
+  sections?.sections?.forEach((section, index) => {
+    const group = section.group ?? ''
+    if (group && present.has(group) && !byGroup.has(group))
+      byGroup.set(group, { name: section.name, index })
+  })
+  if (byGroup.size === 0) return null
+  const mainGroup = sections?.main ?? ''
+  return { main: present.has(mainGroup) ? mainGroup : '', groups: byGroup }
+}
+
+/** The name of the section a group stands for; undefined for other groups. */
+export function sectionName(
+  view: SectionView | null,
+  group: string,
+): string | undefined {
+  return view?.groups.get(group)?.name
+}
+
+/**
+ * items with the sections' groups in the header's order. They take the places
+ * the sections' groups had among items, so the rest keeps the profile's order.
+ */
+export function orderBySections<T>(
+  view: SectionView | null,
+  items: readonly T[],
+  key: (item: T) => string,
+): T[] {
+  const out = [...items]
+  if (!view) return out
+  const places = out.flatMap((item, i) =>
+    view.groups.has(key(item)) ? [i] : [],
+  )
+  const index = (item: T) => view.groups.get(key(item))?.index ?? 0
+  const inOrder = places
+    .map((i) => items[i])
+    .sort((a, b) => index(a) - index(b))
+  places.forEach((place, k) => {
+    out[place] = inOrder[k]
+  })
+  return out
+}
+
+/**
+ * The main group a pick inside group must point at group too: the servers of
+ * a section reach no traffic but through the main group. '' when group is no
+ * section's or the main group cannot pick it: then the pick is an ordinary one.
+ */
+export function mainGroupFor(
+  view: SectionView | null,
+  groups: readonly GroupLike[],
+  group: string,
+): string {
+  if (!view?.main || !view.groups.has(group)) return ''
+  const mainGroup = findGroup(groups, view.main)
+  const choices = Array.isArray(mainGroup?.proxies) ? mainGroup.proxies : []
+  const selectable = String(mainGroup?.type ?? '') === 'Selector'
+  return selectable && choices.includes(group) ? view.main : ''
+}
+
+/**
+ * Whether group is a section's group the main group could point at but does
+ * not: its servers carry no traffic now, and even a pick of the server already
+ * picked in it is worth making, as it points the main group there.
+ */
+export function sectionUnused(
+  view: SectionView | null,
+  groups: readonly GroupLike[],
+  group: string,
+): boolean {
+  const mainGroup = mainGroupFor(view, groups, group)
+  if (!mainGroup) return false
+  return String(findGroup(groups, mainGroup)?.selected ?? '') !== group
+}
+
+/** The picks a choice of node in group makes, in the order they apply. */
+export function picksFor(
+  view: SectionView | null,
+  groups: readonly GroupLike[],
+  group: string,
+  node: string,
+): ProxyPick[] {
+  const mainGroup = mainGroupFor(view, groups, group)
+  return mainGroup
+    ? [
+        [group, node],
+        [mainGroup, group],
+      ]
+    : [[group, node]]
+}
+
+/**
+ * What a pick of a section's group stands for: the section and the server
+ * picked in its group, the one the traffic really goes through. null for a
+ * pick of anything else.
+ */
+export function sectionEntry(
+  view: SectionView | null,
+  groups: readonly GroupLike[],
+  pick: string,
+): { section: string; server: string } | null {
+  const section = view?.groups.get(pick)
+  if (!section) return null
+  return {
+    section: section.name,
+    server: String(findGroup(groups, pick)?.selected ?? ''),
+  }
+}

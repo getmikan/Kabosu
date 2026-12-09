@@ -1,0 +1,187 @@
+import { describe, expect, it } from 'vitest'
+
+import type { main } from '../api/models'
+
+import {
+  mainGroupFor,
+  orderBySections,
+  picksFor,
+  sectionEntry,
+  sectionName,
+  sectionUnused,
+  sectionView,
+} from './sections'
+
+// A profile a mikan panel made with sections (mikan #347): the main group
+// lists "Авто", a country, a server outside the sections and the sections'
+// groups; the sections' servers are in their groups only.
+const groups = [
+  {
+    name: 'VPN',
+    type: 'Selector',
+    proxies: ['Авто', '🇳🇱 Нидерланды', 'srv-free', 'Для игр', 'Быстрые'],
+    selected: 'Быстрые',
+  },
+  {
+    name: 'Авто',
+    type: 'URLTest',
+    proxies: ['srv-free', '🇳🇱 Vision'],
+    selected: 'srv-free',
+  },
+  {
+    name: '🇳🇱 Нидерланды',
+    type: 'URLTest',
+    proxies: ['🇳🇱 Vision'],
+    selected: '🇳🇱 Vision',
+  },
+  {
+    name: 'Для игр',
+    type: 'Selector',
+    proxies: ['🇩🇪 Game'],
+    selected: '🇩🇪 Game',
+  },
+  {
+    name: 'Быстрые',
+    type: 'Selector',
+    proxies: ['🇳🇱 Vision', '🇳🇱 XHTTP'],
+    selected: '🇳🇱 XHTTP',
+  },
+  {
+    name: 'PROXY',
+    type: 'Selector',
+    proxies: ['VPN'],
+    selected: 'VPN',
+    hidden: true,
+  },
+]
+
+// X-Mikan-Sections of that profile, its sections in the panel's order; the
+// last one has no group in this profile.
+const sections = {
+  main: 'VPN',
+  sections: [
+    {
+      id: 3,
+      name: 'Быстрые',
+      group: 'Быстрые',
+      proxies: ['🇳🇱 Vision', '🇳🇱 XHTTP'],
+    },
+    { id: 5, name: 'Игры', group: 'Для игр' },
+    { id: 7, name: 'Резерв', group: 'Резерв' },
+    { id: 9, name: 'Без группы' },
+  ],
+} as main.MikanSections
+
+const view = sectionView(sections, groups)
+const names = (list: { name: string }[]) => list.map((g) => g.name)
+
+describe('sections of a mikan panel in the profile', () => {
+  it('knows the sections whose groups the profile has', () => {
+    expect(view?.main).toBe('VPN')
+    expect([...(view?.groups.keys() ?? [])]).toEqual(['Быстрые', 'Для игр'])
+    expect(sectionName(view, 'Для игр')).toBe('Игры')
+    expect(sectionName(view, 'VPN')).toBeUndefined()
+  })
+
+  it('shows nothing of sections without the header or their groups', () => {
+    expect(sectionView(undefined, groups)).toBeNull()
+    expect(sectionView({ sections: [] } as never, groups)).toBeNull()
+    expect(
+      sectionView(
+        { main: 'VPN', sections: [{ id: 1, name: 'A', group: 'A' }] } as never,
+        groups,
+      ),
+    ).toBeNull()
+  })
+
+  it('forgets a main group the profile lacks', () => {
+    const lost = sectionView(
+      { ...sections, main: 'Main' } as main.MikanSections,
+      groups,
+    )
+    expect(lost?.main).toBe('')
+    expect(mainGroupFor(lost, groups, 'Быстрые')).toBe('')
+    expect(picksFor(lost, groups, 'Быстрые', '🇳🇱 Vision')).toEqual([
+      ['Быстрые', '🇳🇱 Vision'],
+    ])
+  })
+
+  it('puts the sections’ groups in the header’s order, the rest in the profile’s', () => {
+    expect(names(orderBySections(view, groups, (g) => g.name))).toEqual([
+      'VPN',
+      'Авто',
+      '🇳🇱 Нидерланды',
+      'Быстрые',
+      'Для игр',
+      'PROXY',
+    ])
+    expect(orderBySections(view, groups[0].proxies, (p) => p)).toEqual([
+      'Авто',
+      '🇳🇱 Нидерланды',
+      'srv-free',
+      'Быстрые',
+      'Для игр',
+    ])
+    const plain = orderBySections(null, groups, (g) => g.name)
+    expect(names(plain)).toEqual(names(groups))
+    expect(plain).not.toBe(groups)
+  })
+})
+
+describe('a pick inside a section', () => {
+  it('points the main group at the section’s group', () => {
+    expect(mainGroupFor(view, groups, 'Для игр')).toBe('VPN')
+    expect(picksFor(view, groups, 'Для игр', '🇩🇪 Game')).toEqual([
+      ['Для игр', '🇩🇪 Game'],
+      ['VPN', 'Для игр'],
+    ])
+  })
+
+  it('is an ordinary pick in any other group', () => {
+    for (const group of ['VPN', 'Авто', 'PROXY', 'Резерв']) {
+      expect(mainGroupFor(view, groups, group)).toBe('')
+    }
+    expect(picksFor(view, groups, 'VPN', 'Авто')).toEqual([['VPN', 'Авто']])
+    expect(picksFor(null, groups, 'Быстрые', '🇳🇱 Vision')).toEqual([
+      ['Быстрые', '🇳🇱 Vision'],
+    ])
+  })
+
+  it('is worth making for the server already picked in an unused section', () => {
+    expect(sectionUnused(view, groups, 'Для игр')).toBe(true)
+    expect(sectionUnused(view, groups, 'Быстрые')).toBe(false)
+    expect(sectionUnused(view, groups, 'Авто')).toBe(false)
+    expect(sectionUnused(null, groups, 'Для игр')).toBe(false)
+  })
+
+  it('leaves a main group alone that cannot pick the section', () => {
+    const unlisted = groups.map((g) =>
+      g.name === 'VPN' ? { ...g, proxies: ['Авто', 'Быстрые'] } : g,
+    )
+    expect(mainGroupFor(view, unlisted, 'Для игр')).toBe('')
+    const auto = groups.map((g) =>
+      g.name === 'VPN' ? { ...g, type: 'URLTest' } : g,
+    )
+    expect(mainGroupFor(view, auto, 'Быстрые')).toBe('')
+  })
+})
+
+describe('the server a pick of a section goes through', () => {
+  it('is the one picked in the section’s group', () => {
+    expect(sectionEntry(view, groups, 'Быстрые')).toEqual({
+      section: 'Быстрые',
+      server: '🇳🇱 XHTTP',
+    })
+    expect(sectionEntry(view, groups, 'Для игр')).toEqual({
+      section: 'Игры',
+      server: '🇩🇪 Game',
+    })
+  })
+
+  it('is no section’s for a pick of anything else', () => {
+    for (const pick of ['Авто', '🇳🇱 Vision', 'VPN', 'Резерв']) {
+      expect(sectionEntry(view, groups, pick)).toBeNull()
+    }
+    expect(sectionEntry(null, groups, 'Быстрые')).toBeNull()
+  })
+})

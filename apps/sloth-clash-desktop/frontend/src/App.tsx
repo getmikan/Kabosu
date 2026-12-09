@@ -170,7 +170,9 @@ import { SPOTLIGHT_TOUR_STEP_COUNT } from './spotlightTourConfig'
 import type { CompactSettings, ImportModalReason, Screen } from './types/app'
 import { Button, IconButton, Segmented } from './ui/M3'
 import { normalizeHex, resolveAccent } from './utils/accent'
+import { activeNodeOf } from './utils/activeNode'
 import { decodeUnicodeEscapes, extractNodeFlagIso } from './utils/proxyNames'
+import { picksFor, sectionView } from './utils/sections'
 import {
   applyUiScale,
   DEFAULT_SETTINGS,
@@ -1606,33 +1608,36 @@ function App() {
     state?.proxy?.lastGoodGroup,
     proxyGroups,
   ])
-  const { rememberPick } = offlineProxy
+  // The sections of a mikan panel's subscription the groups have (#347).
+  const sections = useMemo(
+    () => sectionView(activeProfile?.panel?.sections, proxyGroups),
+    [activeProfile?.panel?.sections, proxyGroups],
+  )
+  const { rememberPicks } = offlineProxy
   const selectNode = useCallback(
     (group: string, node: string) => {
-      // Remembered either way: offline it is applied on Connect, online it
-      // keeps the offline list in sync with what the user last chose.
-      rememberPick(group, node)
-      if (liveConnected) void run(() => SetProxyNode(group, node))
+      // A server inside a section also points the main group at the section.
+      // Remembered either way: offline the picks apply on Connect, online they
+      // keep the offline list in sync with what the user last chose.
+      const picks = picksFor(sections, proxyGroups, group, node)
+      rememberPicks(picks)
+      if (!liveConnected) return
+      const changes = picks.filter(
+        ([g, n]) => proxyGroups.find((x) => x?.name === g)?.selected !== n,
+      )
+      if (changes.length === 0) return
+      void run(async () => {
+        for (const [g, n] of changes) await SetProxyNode(g, n)
+      })
     },
 
-    [liveConnected, rememberPick],
+    [liveConnected, rememberPicks, sections, proxyGroups],
   )
 
-  const activeNode = useMemo(() => {
-    const groups = proxyGroups
-    const activeGroup = pickerGroupName
-    if (!activeGroup || groups.length === 0) return ''
-    const g = groups.find((x) => String(x?.name ?? '') === activeGroup)
-    if (!g) return ''
-    const selected = String(g?.selected ?? '').trim()
-    if (!selected) return ''
-    if (activeGroup === 'GLOBAL') {
-      const sub = groups.find((x) => String(x?.name ?? '') === selected)
-      const leaf = String(sub?.selected ?? '').trim()
-      return leaf ? `${selected} -> ${leaf}` : selected
-    }
-    return selected
-  }, [pickerGroupName, proxyGroups])
+  const activeNode = useMemo(
+    () => activeNodeOf(proxyGroups, pickerGroupName, sections),
+    [pickerGroupName, proxyGroups, sections],
+  )
 
   const activeNodeVisual = useMemo(() => {
     const raw = decodeUnicodeEscapes(String(activeNode ?? '')).trim()
@@ -2373,6 +2378,7 @@ function App() {
                     homeTrafficHealthSubtitle={homeTrafficHealthSubtitle}
                     nodePickerGroup={nodePickerGroup}
                     proxyGroups={proxyGroups}
+                    sections={sections}
                     pickerGroupName={pickerGroupName}
                     activeNode={activeNode}
                     activeNodeVisual={activeNodeVisual}
@@ -2424,6 +2430,7 @@ function App() {
                     panel={activeProfile?.panel}
                     profileID={activeProfile?.id}
                     hideGlobalMode={brandManifest?.hideGlobalMode}
+                    sections={sections}
                     groups={proxyGroups}
                     activeGroup={state?.proxy?.activeGroup ?? ''}
                     connectionStatus={state?.connection?.status ?? ''}

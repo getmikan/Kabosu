@@ -1,11 +1,12 @@
 import { createInstance } from 'i18next'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { I18nextProvider } from 'react-i18next'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { main } from '../api/models'
 import ru from '../locales/ru.json'
 import { ProxiesPage } from '../pages/Proxies'
+import { sectionView } from '../utils/sections'
 
 import { OperatorModal } from './OperatorModal'
 import { ProfileContextMenu } from './ProfileContextMenu'
@@ -28,7 +29,7 @@ type ProxiesProps = Parameters<typeof ProxiesPage>[0]
 // as App has to pass them; the rest are an empty page's.
 const proxiesPage = (
   props: Partial<ProxiesProps> &
-    Pick<ProxiesProps, 'panel' | 'profileID' | 'hideGlobalMode'>,
+    Pick<ProxiesProps, 'panel' | 'profileID' | 'hideGlobalMode' | 'sections'>,
 ) => (
   <ProxiesPage
     groups={[]}
@@ -49,6 +50,47 @@ const proxiesPage = (
     {...props}
   />
 )
+
+// A profile a mikan panel made with sections: the main group lists the
+// sections' groups, "Для игр" before "Быстрые", against the header's order.
+const sectionGroups = [
+  {
+    name: 'VPN',
+    type: 'Selector',
+    proxies: ['Авто', 'srv-free', 'Для игр', 'Быстрые'],
+    selected: 'Быстрые',
+  },
+  {
+    name: 'Авто',
+    type: 'URLTest',
+    proxies: ['srv-free'],
+    selected: 'srv-free',
+  },
+  {
+    name: 'Для игр',
+    type: 'Selector',
+    proxies: ['🇩🇪 Game'],
+    selected: '🇩🇪 Game',
+  },
+  {
+    name: 'Быстрые',
+    type: 'Selector',
+    proxies: ['🇳🇱 Vision', '🇳🇱 XHTTP'],
+    selected: '🇳🇱 XHTTP',
+  },
+]
+const sectionsHeader = {
+  main: 'VPN',
+  sections: [
+    { id: 3, name: 'Быстрые', group: 'Быстрые' },
+    { id: 5, name: 'Игры', group: 'Для игр' },
+  ],
+} as main.MikanSections
+
+const shown = (html: string, cls: string) =>
+  [...html.matchAll(new RegExp(`class="${cls}"[^>]*>([^<]*)<`, 'g'))].map(
+    (m) => m[1],
+  )
 
 describe('panel headers in the desktop UI', () => {
   it('shows native quota, packages, reset and exhaustion with a billing action', () => {
@@ -139,6 +181,7 @@ describe('panel headers in the desktop UI', () => {
         panel: undefined,
         profileID: undefined,
         hideGlobalMode: true,
+        sections: null,
       }),
     )
     expect(html).not.toContain(`>${ru.ui.common.global}<`)
@@ -165,6 +208,7 @@ describe('panel headers in the desktop UI', () => {
         } as main.SubscriptionPanel,
         profileID: 'profile-1',
         hideGlobalMode: undefined,
+        sections: null,
         groups: [
           {
             name: 'VPN',
@@ -205,5 +249,84 @@ describe('panel headers in the desktop UI', () => {
     expect(html).toContain('operatorPageCard')
     expect(html).toContain('Powered by Kabosu · Citrus')
     expect(html).not.toContain('aria-modal="true"')
+  })
+})
+
+describe('server sections on Proxies', () => {
+  const sections = sectionView(sectionsHeader, sectionGroups)
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('lists the sections’ groups in the header’s order under their names', () => {
+    const html = render(
+      proxiesPage({
+        panel: { sections: sectionsHeader } as main.SubscriptionPanel,
+        profileID: 'profile-1',
+        hideGlobalMode: undefined,
+        sections,
+        groups: sectionGroups,
+      }),
+    )
+    expect(shown(html, 'pxName')).toEqual(['VPN', 'Авто', 'Быстрые', 'Игры'])
+    expect(html).toContain('title="Для игр"')
+    expect(shown(html, 'pxChip')).toEqual([ru.panel.section, ru.panel.section])
+    // The main group goes through the section it points at.
+    expect(shown(html, 'pxCurrentName')[0]).toBe('Быстрые · XHTTP')
+  })
+
+  it('shows the sections in the main group as the server each one takes', () => {
+    const html = render(
+      proxiesPage({
+        panel: {
+          sections: sectionsHeader,
+          brand: { proxyGroupLayout: 'dropdown' },
+        } as main.SubscriptionPanel,
+        profileID: 'profile-1',
+        hideGlobalMode: undefined,
+        sections,
+        groups: sectionGroups,
+      }),
+    )
+    expect(shown(html, 'pxNodeName')).toEqual([
+      'Авто',
+      'srv-free',
+      'Быстрые · XHTTP',
+      'Игры · Game',
+    ])
+  })
+
+  it('says that a pick inside a section also switches the main group', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) =>
+        key === 'slothProxies.open' ? 'Для игр' : null,
+      setItem: vi.fn(),
+    })
+    const html = render(
+      proxiesPage({
+        panel: { sections: sectionsHeader } as main.SubscriptionPanel,
+        profileID: 'profile-1',
+        hideGlobalMode: undefined,
+        sections,
+        groups: sectionGroups,
+      }),
+    )
+    expect(html).toContain(ru.panel.sectionHint.replace('{{main}}', 'VPN'))
+    expect(shown(html, 'pxNodeName')).toEqual(['Game'])
+  })
+
+  it('keeps the profile’s groups as they are without sections', () => {
+    const html = render(
+      proxiesPage({
+        panel: undefined,
+        profileID: 'profile-1',
+        hideGlobalMode: undefined,
+        sections: null,
+        groups: sectionGroups,
+      }),
+    )
+    expect(shown(html, 'pxName')).toEqual(['VPN', 'Авто', 'Для игр', 'Быстрые'])
+    expect(html).not.toContain(ru.panel.section)
+    expect(shown(html, 'pxCurrentName')[0]).toBe('Быстрые')
   })
 })

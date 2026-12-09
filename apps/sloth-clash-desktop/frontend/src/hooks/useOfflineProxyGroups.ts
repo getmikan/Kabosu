@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { GetProfileProxyGroupsBaseline } from '../api/profile'
 import { SetProxyNode } from '../api/proxy'
+import type { ProxyPick } from '../utils/sections'
 
 const LS_PICKS_PREFIX = 'kabosu.pendingNodes.'
 
@@ -118,11 +119,11 @@ export function useOfflineProxyGroups({
       .filter((g) => g.name && g.proxies.length > 0)
   }, [baseline, profileId, picks])
 
-  /** Remember the user's pick for a group (live or offline). */
-  const rememberPick = useCallback(
-    (group: string, node: string) => {
+  /** Remember the user's picks (live or offline), the last one per group. */
+  const rememberPicks = useCallback(
+    (made: readonly ProxyPick[]) => {
       if (!profileId) return
-      const next = { ...picks, [group]: node }
+      const next = { ...picks, ...Object.fromEntries(made) }
       writePicks(profileId, next)
       setStored({ id: profileId, picks: next })
     },
@@ -164,5 +165,5 @@ export function useOfflineProxyGroups({
     })()
   }, [profileId, coreRunning, liveGroups, picks, onApplied])
 
-  return { groups, rememberPick }
+  return { groups, rememberPicks }
 }

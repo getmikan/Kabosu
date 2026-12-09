@@ -14,6 +14,14 @@ import {
   nodeDisplayName,
   nodeFeatureTags,
 } from '../utils/proxyNames'
+import {
+  mainGroupFor,
+  orderBySections,
+  type SectionView,
+  sectionEntry,
+  sectionName,
+  sectionUnused,
+} from '../utils/sections'
 import { friendlyErrorMessage } from '../utils/yaml'
 
 // Mihomo /proxies/{name}/delay surfaces a handful of recurring failure modes.
@@ -79,6 +87,25 @@ function fastestNode(
 type SortMode = 'default' | 'latency' | 'name'
 type Density = 'comfortable' | 'compact'
 
+const groupName = (group: any) => String(group?.name ?? '')
+
+// What a pick shows: a section's group stands for its section and the server
+// picked in it, with that server's flag; anything else for itself.
+function pickLabel(
+  sections: SectionView | null,
+  groups: any[],
+  pick: string,
+): { iso: string; text: string } {
+  const entry = sectionEntry(sections, groups, pick)
+  if (!entry)
+    return { iso: extractNodeFlagIso(pick), text: nodeDisplayName(pick) }
+  const server = entry.server ? ` · ${nodeDisplayName(entry.server)}` : ''
+  return {
+    iso: extractNodeFlagIso(entry.server),
+    text: `${entry.section}${server}`,
+  }
+}
+
 const LS = {
   open: 'slothProxies.open',
   sort: 'slothProxies.sort',
@@ -138,6 +165,7 @@ export function ProxiesPage({
   panel,
   hideGlobalMode,
   profileID,
+  sections,
   groups,
   connectionStatus,
   displayMode,
@@ -159,6 +187,8 @@ export function ProxiesPage({
   /** Keeps the group layout picked per profile. */
   profileID: string | undefined
   hideGlobalMode: boolean | undefined
+  /** The panel's sections the groups have (sectionView); null without them. */
+  sections: SectionView | null
   groups: any[]
   activeGroup: string
   connectionStatus: string
@@ -186,8 +216,9 @@ export function ProxiesPage({
     ),
   )
   const [showHidden, setShowHidden] = useState(false)
-  const baseVisibleGroups = groups.filter((g: any) => {
-    const name = String(g?.name ?? '')
+  const ordered = orderBySections(sections, groups, groupName)
+  const baseVisibleGroups = ordered.filter((g: any) => {
+    const name = groupName(g)
     if (!showBuiltin) {
       if (isUnsafeGroupName(name)) return false
       if (displayMode === 'rule' && name.toUpperCase() === 'GLOBAL')
@@ -270,6 +301,8 @@ export function ProxiesPage({
       <ProxyGroupsAccordion
         layout={layout}
         panelGroups={panel?.groups}
+        sections={sections}
+        allGroups={groups}
         visibleGroups={visibleGroups}
         connectionStatus={connectionStatus}
         showBuiltin={showBuiltin}
@@ -291,6 +324,9 @@ export function ProxiesPage({
 type AccordionProps = {
   layout: string
   panelGroups?: main.MikanGroups
+  sections: SectionView | null
+  /** Every group, hidden ones too: a pick of a section's group shows its server. */
+  allGroups: any[]
   visibleGroups: any[]
   connectionStatus: string
   showBuiltin: boolean
@@ -311,6 +347,8 @@ type AccordionProps = {
 function ProxyGroupsAccordion({
   layout,
   panelGroups,
+  sections,
+  allGroups,
   visibleGroups,
   connectionStatus,
   showBuiltin,
@@ -399,13 +437,15 @@ function ProxyGroupsAccordion({
     )
   }
 
+  // A section's group shows under the section's name.
+  const titleOf = (name: string) => sectionName(sections, name) ?? name
+  const labelOf = (pick: string) => pickLabel(sections, allGroups, pick)
   const gq = groupSearch.trim().toLowerCase()
   const shownGroups = gq
-    ? visibleGroups.filter((g: any) =>
-        String(g.name ?? '')
-          .toLowerCase()
-          .includes(gq),
-      )
+    ? visibleGroups.filter((g: any) => {
+        const name = groupName(g)
+        return [name, titleOf(name)].some((s) => s.toLowerCase().includes(gq))
+      })
     : visibleGroups
 
   const chosenGroupName = shownGroups.some(
@@ -417,7 +457,7 @@ function ProxyGroupsAccordion({
   const sortNodes = (nodes: string[]): string[] => {
     if (sortMode === 'name') {
       return [...nodes].sort((a, b) =>
-        nodeDisplayName(a).localeCompare(nodeDisplayName(b)),
+        labelOf(a).text.localeCompare(labelOf(b).text),
       )
     }
     if (sortMode === 'latency') {
@@ -428,7 +468,7 @@ function ProxyGroupsAccordion({
       }
       return [...nodes].sort((a, b) => rank(a) - rank(b))
     }
-    return nodes
+    return orderBySections(sections, nodes, (p) => p)
   }
 
   return (
@@ -449,8 +489,8 @@ function ProxyGroupsAccordion({
             value={chosenGroupName}
             onChange={setOpenName}
             options={shownGroups.map((group: any) => ({
-              value: String(group.name),
-              label: String(group.name),
+              value: groupName(group),
+              label: titleOf(groupName(group)),
             }))}
           />
         ) : null}
@@ -495,8 +535,13 @@ function ProxyGroupsAccordion({
                 selected,
               )
           const pingKey = `__all_${name}`
-          const selectedIso = extractNodeFlagIso(selected)
+          const section = sectionName(sections, name)
+          const current = labelOf(selected)
           const health = groupHealth(allProxies, proxyDelayMap, proxyDelayErr)
+          // In a section's group a pick also points the main group there, so
+          // while it goes elsewhere even the server picked here can be picked.
+          const mainOfSection = mainGroupFor(sections, allGroups, name)
+          const unused = sectionUnused(sections, allGroups, name)
 
           let nodes = allProxies
           if (isOpen) {
@@ -504,7 +549,7 @@ function ProxyGroupsAccordion({
             if (q) {
               nodes = nodes.filter(
                 (p) =>
-                  nodeDisplayName(p).toLowerCase().includes(q) ||
+                  labelOf(p).text.toLowerCase().includes(q) ||
                   p.toLowerCase().includes(q),
               )
             }
@@ -530,7 +575,15 @@ function ProxyGroupsAccordion({
                 onClick={() => setOpenName(isOpen ? '' : name)}
               >
                 <GroupIcon icon={g.icon} />
-                <span className="pxName">{name}</span>
+                <span
+                  className="pxName"
+                  title={section && section !== name ? name : undefined}
+                >
+                  {section ?? name}
+                </span>
+                {section !== undefined ? (
+                  <span className="pxChip">{t('panel.section')}</span>
+                ) : null}
                 {g.hidden === true ? (
                   <span
                     className="pxChip pxChipHidden"
@@ -554,10 +607,8 @@ function ProxyGroupsAccordion({
                   </span>
                 ) : null}
                 <span className="pxCurrent">
-                  <FlagMark iso2={selectedIso} width={12} height={9} />
-                  <span className="pxCurrentName">
-                    {nodeDisplayName(selected) || '—'}
-                  </span>
+                  <FlagMark iso2={current.iso} width={12} height={9} />
+                  <span className="pxCurrentName">{current.text || '—'}</span>
                 </span>
                 <span className="pxChevron" aria-hidden>
                   <MaterialSymbol name="chevron" />
@@ -604,7 +655,8 @@ function ProxyGroupsAccordion({
                                 proxyDelayMap,
                                 proxyDelayErr,
                               )
-                              if (f && f !== selected) onSelectNode(name, f)
+                              if (f && (f !== selected || unused))
+                                onSelectNode(name, f)
                             }}
                           >
                             {t('ui.proxies.fastest')}
@@ -672,13 +724,20 @@ function ProxyGroupsAccordion({
                             : ''}
                         </p>
                       ) : null}
+                      {mainOfSection ? (
+                        <p className="muted small pxAutoHint">
+                          {t('panel.sectionHint', {
+                            main: titleOf(mainOfSection),
+                          })}
+                        </p>
+                      ) : null}
 
                       <div
                         className={`pxGrid stagger${density === 'compact' ? ' compact' : ''}`}
                       >
                         {nodes.map((p: string, ni: number) => {
                           const active = selected === p
-                          const iso = extractNodeFlagIso(p)
+                          const label = labelOf(p)
                           const rawErr = proxyDelayErr[p]
                           const shortErr = shortProxyDelayError(rawErr)
                           const ms = proxyDelayMap[p] ?? 0
@@ -704,17 +763,22 @@ function ProxyGroupsAccordion({
                               title={titleParts.join(' — ')}
                               disabled={readOnly}
                               onClick={() => {
-                                if (!p || active || readOnly) return
+                                if (!p || (active && !unused) || readOnly)
+                                  return
                                 onSelectNode(name, p)
                               }}
                             >
                               <div className="pxNodeTop">
-                                <FlagMark iso2={iso} width={16} height={12} />
+                                <FlagMark
+                                  iso2={label.iso}
+                                  width={16}
+                                  height={12}
+                                />
                                 <span className="pxNodeName">
                                   {isChain
                                     ? `${allProxies.indexOf(p) + 1}. `
                                     : ''}
-                                  {nodeDisplayName(p)}
+                                  {label.text}
                                 </span>
                               </div>
                               <div className="pxNodeBottom">

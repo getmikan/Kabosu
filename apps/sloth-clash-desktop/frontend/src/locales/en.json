@@ -1090,7 +1090,9 @@
     "stack": "TUN stack set by provider: {{stack}}",
     "groupLayout": "Group layout",
     "tabs": "List",
-    "dropdown": "Dropdown"
+    "dropdown": "Dropdown",
+    "section": "Section",
+    "sectionHint": "Picking a server here also points {{main}} at this section: only through it does traffic reach the section's servers."
   },
   "mikanReach": {
     "title": "What the provider gets",
