@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest'
 
 import type { main } from '../api/models'
 
+import { nodeDisplayName } from './proxyNames'
 import {
+  groupTitle,
   mainGroupFor,
   orderBySections,
+  pickShown,
   picksFor,
   sectionEntry,
   sectionName,
@@ -81,6 +84,9 @@ describe('sections of a mikan panel in the profile', () => {
     expect([...(view?.groups.keys() ?? [])]).toEqual(['Быстрые', 'Для игр'])
     expect(sectionName(view, 'Для игр')).toBe('Игры')
     expect(sectionName(view, 'VPN')).toBeUndefined()
+    expect(groupTitle(view, 'Для игр')).toBe('Игры')
+    expect(groupTitle(view, 'VPN')).toBe('VPN')
+    expect(groupTitle(null, 'Для игр')).toBe('Для игр')
   })
 
   it('shows nothing of sections without the header or their groups', () => {
@@ -183,5 +189,23 @@ describe('the server a pick of a section goes through', () => {
       expect(sectionEntry(view, groups, pick)).toBeNull()
     }
     expect(sectionEntry(null, groups, 'Быстрые')).toBeNull()
+  })
+
+  it('shows as the section and that server, with the server’s flag', () => {
+    expect(pickShown(view, groups, 'Для игр', nodeDisplayName)).toEqual({
+      iso: 'DE',
+      text: 'Игры · Game',
+    })
+    expect(pickShown(view, groups, '🇳🇱 Vision', nodeDisplayName)).toEqual({
+      iso: 'NL',
+      text: 'Vision',
+    })
+    const unpicked = groups.map((g) =>
+      g.name === 'Быстрые' ? { ...g, selected: '' } : g,
+    )
+    expect(pickShown(view, unpicked, 'Быстрые', nodeDisplayName)).toEqual({
+      iso: '',
+      text: 'Быстрые',
+    })
   })
 })

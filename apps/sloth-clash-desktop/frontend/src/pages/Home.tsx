@@ -22,24 +22,22 @@ import {
 import { formatSpeedKbps } from '../utils/format'
 import {
   decodeSubscriptionAnnouncementDisplay,
-  extractNodeFlagIso,
   filterProxyNodesForDisplay,
   isUnsafeGroupName,
   proxyNodeLabelBesideFlag,
 } from '../utils/proxyNames'
 import {
+  groupNameOf,
+  groupTitle,
   orderBySections,
+  pickShown,
   type SectionView,
-  sectionEntry,
-  sectionName,
 } from '../utils/sections'
 
 import '../styles/home.css'
 
-const groupName = (group: any) => String(group?.name ?? '')
-
-// A node of the Home picker. A section's group shows as its section and the
-// server picked in it, with that server's flag: the server the traffic takes.
+// A node of the Home picker; a section's group shows the server picked in it,
+// the one the traffic takes.
 function NodeLabel({
   sections,
   groups,
@@ -49,17 +47,11 @@ function NodeLabel({
   groups: any[]
   node: string
 }) {
-  const entry = sectionEntry(sections, groups, node)
-  const server = entry ? entry.server : node
-  const text = entry
-    ? [entry.section, server && proxyNodeLabelBesideFlag(server)]
-        .filter(Boolean)
-        .join(' · ')
-    : proxyNodeLabelBesideFlag(node)
+  const shown = pickShown(sections, groups, node, proxyNodeLabelBesideFlag)
   return (
     <span className="flagValue">
-      <FlagMark iso2={extractNodeFlagIso(server)} width={16} height={11} />
-      {text}
+      <FlagMark iso2={shown.iso} width={16} height={11} />
+      {shown.text}
     </span>
   )
 }
@@ -388,11 +380,9 @@ export function HomePage({
       .join(' · ') || undefined
   const ruleMode = String(state?.mode?.current ?? '') === 'rule'
 
-  // A section's group shows under the section's name.
-  const titleOf = (name: string) => sectionName(sections, name) ?? name
-  const groupOptions = orderBySections(sections, proxyGroups, groupName)
+  const groupOptions = orderBySections(sections, proxyGroups, groupNameOf)
     .filter((g: any) => {
-      const name = groupName(g)
+      const name = groupNameOf(g)
       if (isUnsafeGroupName(name)) return false
       // GLOBAL is mihomo's catch-all selector used only in Global mode; in
       // Rule mode it is dead weight and confuses the active-group pick.
@@ -400,7 +390,10 @@ export function HomePage({
         return false
       return true
     })
-    .map((g: any) => ({ value: groupName(g), label: titleOf(groupName(g)) }))
+    .map((g: any) => ({
+      value: groupNameOf(g),
+      label: groupTitle(sections, groupNameOf(g)),
+    }))
   const nodeOptions = nodePickerGroup
     ? orderBySections(
         sections,
@@ -767,7 +760,7 @@ export function HomePage({
                 </div>
               ) : null}
               <StatusRow label={t('ui.home.pickGroup')}>
-                <strong>{titleOf(pickerGroupName) || '—'}</strong>
+                <strong>{groupTitle(sections, pickerGroupName) || '—'}</strong>
               </StatusRow>
               <StatusRow label={t('ui.home.activeNode')}>
                 <FlagValue

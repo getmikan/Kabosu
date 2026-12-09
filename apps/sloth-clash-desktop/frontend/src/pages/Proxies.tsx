@@ -8,17 +8,18 @@ import { MaterialSymbol } from '../components/MaterialSymbol'
 import '../styles/proxies.css'
 import { Button, Loading, Segmented, Select, Shape, TextField } from '../ui/M3'
 import {
-  extractNodeFlagIso,
   filterProxyNodesForDisplay,
   isUnsafeGroupName,
   nodeDisplayName,
   nodeFeatureTags,
 } from '../utils/proxyNames'
 import {
+  groupNameOf,
+  groupTitle,
   mainGroupFor,
   orderBySections,
+  pickShown,
   type SectionView,
-  sectionEntry,
   sectionName,
   sectionUnused,
 } from '../utils/sections'
@@ -86,25 +87,6 @@ function fastestNode(
 
 type SortMode = 'default' | 'latency' | 'name'
 type Density = 'comfortable' | 'compact'
-
-const groupName = (group: any) => String(group?.name ?? '')
-
-// What a pick shows: a section's group stands for its section and the server
-// picked in it, with that server's flag; anything else for itself.
-function pickLabel(
-  sections: SectionView | null,
-  groups: any[],
-  pick: string,
-): { iso: string; text: string } {
-  const entry = sectionEntry(sections, groups, pick)
-  if (!entry)
-    return { iso: extractNodeFlagIso(pick), text: nodeDisplayName(pick) }
-  const server = entry.server ? ` · ${nodeDisplayName(entry.server)}` : ''
-  return {
-    iso: extractNodeFlagIso(entry.server),
-    text: `${entry.section}${server}`,
-  }
-}
 
 const LS = {
   open: 'slothProxies.open',
@@ -216,9 +198,9 @@ export function ProxiesPage({
     ),
   )
   const [showHidden, setShowHidden] = useState(false)
-  const ordered = orderBySections(sections, groups, groupName)
+  const ordered = orderBySections(sections, groups, groupNameOf)
   const baseVisibleGroups = ordered.filter((g: any) => {
-    const name = groupName(g)
+    const name = groupNameOf(g)
     if (!showBuiltin) {
       if (isUnsafeGroupName(name)) return false
       if (displayMode === 'rule' && name.toUpperCase() === 'GLOBAL')
@@ -437,14 +419,15 @@ function ProxyGroupsAccordion({
     )
   }
 
-  // A section's group shows under the section's name.
-  const titleOf = (name: string) => sectionName(sections, name) ?? name
-  const labelOf = (pick: string) => pickLabel(sections, allGroups, pick)
+  const labelOf = (pick: string) =>
+    pickShown(sections, allGroups, pick, nodeDisplayName)
   const gq = groupSearch.trim().toLowerCase()
   const shownGroups = gq
     ? visibleGroups.filter((g: any) => {
-        const name = groupName(g)
-        return [name, titleOf(name)].some((s) => s.toLowerCase().includes(gq))
+        const name = groupNameOf(g)
+        return [name, groupTitle(sections, name)].some((s) =>
+          s.toLowerCase().includes(gq),
+        )
       })
     : visibleGroups
 
@@ -489,8 +472,8 @@ function ProxyGroupsAccordion({
             value={chosenGroupName}
             onChange={setOpenName}
             options={shownGroups.map((group: any) => ({
-              value: groupName(group),
-              label: titleOf(groupName(group)),
+              value: groupNameOf(group),
+              label: groupTitle(sections, groupNameOf(group)),
             }))}
           />
         ) : null}
@@ -727,7 +710,7 @@ function ProxyGroupsAccordion({
                       {mainOfSection ? (
                         <p className="muted small pxAutoHint">
                           {t('panel.sectionHint', {
-                            main: titleOf(mainOfSection),
+                            main: groupTitle(sections, mainOfSection),
                           })}
                         </p>
                       ) : null}

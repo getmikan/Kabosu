@@ -1,4 +1,9 @@
-import { type GroupLike, type SectionView, sectionEntry } from './sections'
+import {
+  type GroupLike,
+  groupNameOf,
+  type SectionView,
+  sectionEntry,
+} from './sections'
 
 /**
  * The node Home shows for group: what the group picked; for GLOBAL, the group
@@ -12,7 +17,7 @@ export function activeNodeOf(
   sections: SectionView | null,
 ): string {
   const pickOf = (name: string) =>
-    String(groups.find((g) => String(g?.name ?? '') === name)?.selected ?? '')
+    String(groups.find((g) => groupNameOf(g) === name)?.selected ?? '')
   const selected = group ? pickOf(group).trim() : ''
   if (!selected) return ''
   if (group === 'GLOBAL') {

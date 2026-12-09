@@ -1,5 +1,7 @@
 import type { main } from '../api/models'
 
+import { extractNodeFlagIso } from './proxyNames'
+
 /** A proxy group as the core lists it, or as the profile has it before Connect. */
 export type GroupLike = {
   name?: unknown
@@ -27,17 +29,19 @@ export type SectionView = {
   groups: ReadonlyMap<string, SectionOfGroup>
 }
 
-const nameOf = (group: GroupLike | undefined) => String(group?.name ?? '')
+/** A group's name, '' for none. */
+export const groupNameOf = (group: GroupLike | undefined) =>
+  String(group?.name ?? '')
 
 const findGroup = (groups: readonly GroupLike[], name: string) =>
-  groups.find((g) => nameOf(g) === name)
+  groups.find((g) => groupNameOf(g) === name)
 
 /** null when the profile has no group of any section. */
 export function sectionView(
   sections: main.MikanSections | undefined,
   groups: readonly GroupLike[],
 ): SectionView | null {
-  const present = new Set(groups.map(nameOf))
+  const present = new Set(groups.map(groupNameOf))
   const byGroup = new Map<string, SectionOfGroup>()
   sections?.sections?.forEach((section, index) => {
     const group = section.group ?? ''
@@ -55,6 +59,11 @@ export function sectionName(
   group: string,
 ): string | undefined {
   return view?.groups.get(group)?.name
+}
+
+/** The name a group shows under: its section's, else its own. */
+export function groupTitle(view: SectionView | null, group: string): string {
+  return sectionName(view, group) ?? group
 }
 
 /**
@@ -144,5 +153,26 @@ export function sectionEntry(
   return {
     section: section.name,
     server: String(findGroup(groups, pick)?.selected ?? ''),
+  }
+}
+
+/**
+ * How a pick shows: a section's group as its section and the server picked in
+ * it, with that server's flag; anything else as itself. label names a server
+ * as the screen does.
+ */
+export function pickShown(
+  view: SectionView | null,
+  groups: readonly GroupLike[],
+  pick: string,
+  label: (server: string) => string,
+): { iso: string; text: string } {
+  const entry = sectionEntry(view, groups, pick)
+  if (!entry) return { iso: extractNodeFlagIso(pick), text: label(pick) }
+  return {
+    iso: extractNodeFlagIso(entry.server),
+    text: entry.server
+      ? `${entry.section} · ${label(entry.server)}`
+      : entry.section,
   }
 }
