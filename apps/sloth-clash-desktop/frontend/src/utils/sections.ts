@@ -139,6 +139,29 @@ export function picksFor(
 }
 
 /**
+ * Sends picks to the core one after another, in the order picksFor gives
+ * them: a section's server before the main group's move to the section.
+ * Stops at the first pick the core refuses and rethrows its error, so the
+ * main group never moves to a section whose server was refused. taken gets
+ * the picks the core took, even then: they alone stand for the user's choice.
+ */
+export async function sendPicks(
+  picks: readonly ProxyPick[],
+  send: (group: string, node: string) => Promise<unknown>,
+  taken: (made: ProxyPick[]) => void,
+): Promise<void> {
+  const made: ProxyPick[] = []
+  try {
+    for (const [group, node] of picks) {
+      await send(group, node)
+      made.push([group, node])
+    }
+  } finally {
+    if (made.length > 0) taken(made)
+  }
+}
+
+/**
  * What a pick of a section's group stands for: the section and the server
  * picked in its group, the one the traffic really goes through. null for a
  * pick of anything else.

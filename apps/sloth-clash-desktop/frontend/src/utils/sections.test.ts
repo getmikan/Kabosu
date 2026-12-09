@@ -13,6 +13,7 @@ import {
   sectionName,
   sectionUnused,
   sectionView,
+  sendPicks,
 } from './sections'
 
 // A profile a mikan panel made with sections (mikan #347): the main group
@@ -169,6 +170,51 @@ describe('a pick inside a section', () => {
       g.name === 'VPN' ? { ...g, type: 'URLTest' } : g,
     )
     expect(mainGroupFor(view, auto, 'Быстрые')).toBe('')
+  })
+})
+
+describe('sending the picks to the core', () => {
+  // A core of a test: it writes what it gets and refuses the group refuses names.
+  const core = (refuses = '') => {
+    const got: string[] = []
+    const send = async (group: string, node: string) => {
+      got.push(`${group}=${node}`)
+      if (group === refuses) throw new Error(`refused ${group}`)
+    }
+    return { got, send }
+  }
+  const picks = () => picksFor(view, groups, 'Для игр', '🇩🇪 Game')
+
+  it('sends the section’s server before the main group’s move', async () => {
+    const { got, send } = core()
+    const made: string[][] = []
+    await sendPicks(picks(), send, (taken) =>
+      made.push(taken.map((p) => p.join('='))),
+    )
+    expect(got).toEqual(['Для игр=🇩🇪 Game', 'VPN=Для игр'])
+    expect(made).toEqual([['Для игр=🇩🇪 Game', 'VPN=Для игр']])
+  })
+
+  it('stops at a refused pick and keeps only those the core took', async () => {
+    const main = core('VPN')
+    const made: string[][] = []
+    await expect(
+      sendPicks(picks(), main.send, (taken) =>
+        made.push(taken.map((p) => p.join('='))),
+      ),
+    ).rejects.toThrow('refused VPN')
+    expect(made).toEqual([['Для игр=🇩🇪 Game']])
+
+    // The main group is not moved to a section whose server was refused.
+    const server = core('Для игр')
+    made.length = 0
+    await expect(
+      sendPicks(picks(), server.send, (taken) =>
+        made.push(taken.map((p) => p.join('='))),
+      ),
+    ).rejects.toThrow('refused Для игр')
+    expect(server.got).toEqual(['Для игр=🇩🇪 Game'])
+    expect(made).toEqual([])
   })
 })
 

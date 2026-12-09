@@ -172,7 +172,8 @@ import { Button, IconButton, Segmented } from './ui/M3'
 import { normalizeHex, resolveAccent } from './utils/accent'
 import { activeNodeOf } from './utils/activeNode'
 import { decodeUnicodeEscapes, extractNodeFlagIso } from './utils/proxyNames'
-import { picksFor, sectionView } from './utils/sections'
+import { picksFor, sectionView, sendPicks } from './utils/sections'
+import { serialJobs } from './utils/serial'
 import {
   applyUiScale,
   DEFAULT_SETTINGS,
@@ -1576,11 +1577,15 @@ function App() {
     [state?.proxy?.groups],
   )
   const onOfflinePicksApplied = useCallback(() => void refresh(), [refresh])
+  // Picks reach the core one job after another: a pick in a section moves the
+  // main group as a second step, which a quicker pick must not cut into.
+  const [proxyJobs] = useState(() => serialJobs())
   const offlineProxy = useOfflineProxyGroups({
     profileId: String(state?.profile?.activeProfileId ?? ''),
     coreRunning: liveConnected,
     liveGroups,
     onApplied: onOfflinePicksApplied,
+    enqueue: proxyJobs,
   })
   // Live groups while connected; the profile's own groups before Connect, so
   // servers can be browsed and picked without a running core.
@@ -1617,21 +1622,22 @@ function App() {
   const selectNode = useCallback(
     (group: string, node: string) => {
       // A server inside a section also points the main group at the section.
-      // Remembered either way: offline the picks apply on Connect, online they
-      // keep the offline list in sync with what the user last chose.
       const picks = picksFor(sections, proxyGroups, group, node)
-      rememberPicks(picks)
-      if (!liveConnected) return
-      const changes = picks.filter(
-        ([g, n]) => proxyGroups.find((x) => x?.name === g)?.selected !== n,
+      // Offline the picks wait for Connect.
+      if (!liveConnected) {
+        rememberPicks(picks)
+        return
+      }
+      // Live, every pick is sent, even one the groups show as made already:
+      // they may lag behind the picks still in line, and a pick sent twice
+      // changes nothing. Each is remembered once the core took it, so a
+      // refused one is not pushed again at the next Connect.
+      void proxyJobs(() =>
+        run(() => sendPicks(picks, SetProxyNode, rememberPicks)),
       )
-      if (changes.length === 0) return
-      void run(async () => {
-        for (const [g, n] of changes) await SetProxyNode(g, n)
-      })
     },
 
-    [liveConnected, rememberPicks, sections, proxyGroups],
+    [liveConnected, rememberPicks, sections, proxyGroups, proxyJobs],
   )
 
   const activeNode = useMemo(
