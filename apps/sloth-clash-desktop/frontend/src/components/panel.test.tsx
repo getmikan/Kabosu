@@ -330,3 +330,43 @@ describe('server sections on Proxies', () => {
     expect(shown(html, 'pxCurrentName')[0]).toBe('Быстрые')
   })
 })
+
+describe('the layout of the groups on Proxies', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+  const stored = (values: Record<string, string>) =>
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values[key] ?? null,
+      setItem: vi.fn(),
+    })
+  const page = () =>
+    render(
+      proxiesPage({
+        panel: undefined,
+        profileID: 'profile-1',
+        hideGlobalMode: undefined,
+        sections: null,
+        groups: sectionGroups,
+      }),
+    )
+
+  it('keeps the layout picked before it was kept per profile', () => {
+    // Releases before kept one pick for every profile, under the key without an id.
+    stored({ 'kabosu.groupLayout.': 'dropdown' })
+    expect(shown(page(), 'pxName')).toEqual(['VPN'])
+  })
+
+  it('takes the profile’s own pick first', () => {
+    stored({
+      'kabosu.groupLayout.': 'dropdown',
+      'kabosu.groupLayout.profile-1': 'tabs',
+    })
+    expect(shown(page(), 'pxName')).toEqual([
+      'VPN',
+      'Авто',
+      'Для игр',
+      'Быстрые',
+    ])
+  })
+})

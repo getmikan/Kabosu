@@ -95,6 +95,9 @@ const LS = {
   density: 'slothProxies.density',
 }
 
+/** The groups' layout picked on Proxies, followed by the profile's id. */
+const GROUP_LAYOUT_KEY = 'kabosu.groupLayout.'
+
 function lsGet(key: string, fallback: string): string {
   try {
     return localStorage.getItem(key) ?? fallback
@@ -188,15 +191,17 @@ export function ProxiesPage({
   onPingAll: (group: string, nodes: string[]) => void
 }) {
   const { t } = useTranslation()
+  // Releases before the layout was kept per profile kept one pick for every
+  // profile, under the key without an id: it stands until the profile has one.
+  const [layout, setLayout] = useState(() =>
+    lsGet(
+      `${GROUP_LAYOUT_KEY}${profileID || ''}`,
+      lsGet(GROUP_LAYOUT_KEY, panel?.brand?.proxyGroupLayout || 'tabs'),
+    ),
+  )
   // Groups the subscription flags `hidden: true` (mihomo passes this through on
   // /proxies) are collapsed by default; a toolbar toggle reveals them. The
   // toggle only appears when there is something to reveal.
-  const [layout, setLayout] = useState(() =>
-    lsGet(
-      `kabosu.groupLayout.${profileID || ''}`,
-      panel?.brand?.proxyGroupLayout || 'tabs',
-    ),
-  )
   const [showHidden, setShowHidden] = useState(false)
   const ordered = orderBySections(sections, groups, groupNameOf)
   const baseVisibleGroups = ordered.filter((g: any) => {
@@ -242,7 +247,7 @@ export function ProxiesPage({
           value={layout}
           onChange={(next) => {
             setLayout(next)
-            lsSet(`kabosu.groupLayout.${profileID || ''}`, next)
+            lsSet(`${GROUP_LAYOUT_KEY}${profileID || ''}`, next)
           }}
           options={[
             { value: 'tabs', label: t('panel.tabs') },
