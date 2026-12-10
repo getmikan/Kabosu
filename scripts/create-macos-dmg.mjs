@@ -91,7 +91,12 @@ end tell
 function main() {
   const appPath = findBuiltApp()
   const appName = path.basename(appPath)
-  const arch = os.arch() === 'arm64' ? 'arm64' : os.arch()
+  // The app's architecture, which the build's target names when it is not this Mac's (CI
+  // makes the Apple silicon app on an Intel Mac): arm64 or x64, as the release names them.
+  const arch =
+    { 'aarch64-apple-darwin': 'arm64', 'x86_64-apple-darwin': 'x64' }[
+      process.env.KABOSU_TARGET
+    ] ?? os.arch()
   const outName = `Kabosu-macOS-${arch}.dmg`
   const outPath = path.join(binDir, outName)
   const tempDmg = path.join(binDir, `Kabosu-macOS-${arch}-tmp.dmg`)

@@ -3,13 +3,11 @@ import { createHash } from 'crypto'
 import fs from 'fs'
 import fsp from 'fs/promises'
 import path from 'path'
-import zlib from 'zlib'
 
 import AdmZip from 'adm-zip'
 import { glob } from 'glob'
 import { HttpsProxyAgent } from 'https-proxy-agent'
 import fetch from 'node-fetch'
-import { extract } from 'tar'
 
 import {
   buildCore,
@@ -78,7 +76,16 @@ function defaultRustTripleFromProcess() {
 
 const arg1 = process.argv.slice(2)[0]
 const arg2 = process.argv.slice(2)[1]
-const target = arg1 === '--force' || arg1 === '-f' ? arg2 : arg1
+// The target is the first argument (a Rust triple), else KABOSU_TARGET: CI builds the Apple
+// silicon app on an Intel Mac, and the core and the service it bundles must be arm64's.
+const target =
+  (arg1 === '--force' || arg1 === '-f' ? arg2 : arg1) ||
+  process.env.KABOSU_TARGET
+if (target && !PLATFORM_MAP[target]) {
+  throw new Error(
+    `unknown target "${target}": a Rust triple such as aarch64-apple-darwin`,
+  )
+}
 const { platform, arch } = target
   ? { platform: PLATFORM_MAP[target], arch: ARCH_MAP[target] }
   : process
@@ -236,9 +243,7 @@ async function localCitrusCore(target) {
   if (fs.existsSync(path.join(cacheDir, 'SHA256SUMS'))) {
     try {
       const { sha256 } = verifyBuiltCore(cacheDir, target, CORE_MANIFEST)
-      log_success(
-        `[core] Citrus ${target} from the local build cache (${key})`,
-      )
+      log_success(`[core] Citrus ${target} from the local build cache (${key})`)
       return { file: cached, sha256 }
     } catch (err) {
       log_info(
@@ -263,8 +268,13 @@ async function resolveCore() {
     `sloth-mihomo-${SIDECAR_HOST}${isWin ? '.exe' : ''}`,
   )
 
-  if ((process.env.SLOTH_CORE_FILE || '').trim() || (process.env.MIHOMO_CORE_VERSION || '').trim()) {
-    throw new Error('Unverified core overrides are no longer supported; use SLOTH_CORE_DIR produced by the pinned Citrus builder')
+  if (
+    (process.env.SLOTH_CORE_FILE || '').trim() ||
+    (process.env.MIHOMO_CORE_VERSION || '').trim()
+  ) {
+    throw new Error(
+      'Unverified core overrides are no longer supported; use SLOTH_CORE_DIR produced by the pinned Citrus builder',
+    )
   }
 
   const target = CORE_TARGETS[`${platform}-${arch}`]
@@ -352,107 +362,6 @@ async function downloadFile(url, outPath) {
 
   await fsp.writeFile(outPath, buf)
   log_success(`download finished: ${url}`)
-}
-
-// =======================
-// resolveSidecar (支持 zip / tgz / gz)
-// =======================
-async function resolveSidecar(binInfo) {
-  const { name, targetFile, zipFile, exeFile, downloadURL } = binInfo
-  const sidecarPath = path.join(SIDECAR_DIR, targetFile)
-  await fsp.mkdir(SIDECAR_DIR, { recursive: true })
-
-  // Record the pinned core version next to the binary. main.go embeds
-  // build/sidecar wholesale, so Go can name the exact core (subscription
-  // User-Agent: panels gate protocol output on it) without spawning it.
-  // Written on every run, including cache hits, so the file can never lag
-  // behind the pin.
-
-
-  if (!FORCE && fs.existsSync(sidecarPath)) {
-    log_success(`"${name}" already exists, skipping download`)
-    return
-  }
-
-  const tempDir = path.join(TEMP_DIR, name)
-  const tempZip = path.join(tempDir, zipFile)
-  const tempExe = path.join(tempDir, exeFile)
-  await fsp.mkdir(tempDir, { recursive: true })
-
-  try {
-    if (!fs.existsSync(tempZip)) {
-      await downloadFile(downloadURL, tempZip)
-    }
-
-    if (zipFile.endsWith('.zip')) {
-      const zip = new AdmZip(tempZip)
-      zip.getEntries().forEach((entry) => {
-        log_debug(`"${name}" entry: ${entry.entryName}`)
-      })
-      zip.extractAllTo(tempDir, true)
-      // 尝试按 exeFile 重命名，否则找第一个可执行文件
-      if (fs.existsSync(tempExe)) {
-        await fsp.rename(tempExe, sidecarPath)
-      } else {
-        // 搜索候选
-        const files = await fsp.readdir(tempDir)
-        const candidate = files.find(
-          (f) =>
-            f === path.basename(exeFile) ||
-            f.endsWith('.exe') ||
-            !f.includes('.'),
-        )
-        if (!candidate)
-          throw new Error(`Expected binary not found in ${tempDir}`)
-        await fsp.rename(path.join(tempDir, candidate), sidecarPath)
-      }
-      if (platform !== 'win32') execSync(`chmod 755 ${sidecarPath}`)
-      log_success(`unzip finished: "${name}"`)
-    } else if (zipFile.endsWith('.tgz')) {
-      await extract({ cwd: tempDir, file: tempZip })
-      const files = await fsp.readdir(tempDir)
-      log_debug(`"${name}" extracted files:`, files)
-      // 优先寻找给定 exeFile 或已知前缀
-      let extracted = files.find(
-        (f) =>
-          f === path.basename(exeFile) ||
-          f.startsWith('虚空终端-') ||
-          !f.includes('.'),
-      )
-      if (!extracted) extracted = files[0]
-      if (!extracted) throw new Error(`Expected file not found in ${tempDir}`)
-      await fsp.rename(path.join(tempDir, extracted), sidecarPath)
-      execSync(`chmod 755 ${sidecarPath}`)
-      log_success(`tgz processed: "${name}"`)
-    } else {
-      // .gz
-      const readStream = fs.createReadStream(tempZip)
-      const writeStream = fs.createWriteStream(sidecarPath)
-      await new Promise((resolve, reject) => {
-        readStream
-          .pipe(zlib.createGunzip())
-          .on('error', (e) => {
-            log_error(`gunzip error for ${name}:`, e.message)
-            reject(e)
-          })
-          .pipe(writeStream)
-          .on('finish', () => {
-            if (platform !== 'win32') execSync(`chmod 755 ${sidecarPath}`)
-            resolve()
-          })
-          .on('error', (e) => {
-            log_error(`write stream error for ${name}:`, e.message)
-            reject(e)
-          })
-      })
-      log_success(`gz binary processed: "${name}"`)
-    }
-  } catch (err) {
-    await fsp.rm(sidecarPath, { recursive: true, force: true })
-    throw err
-  } finally {
-    await fsp.rm(tempDir, { recursive: true, force: true })
-  }
 }
 
 async function resolveResource(binInfo) {
