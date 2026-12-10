@@ -237,9 +237,14 @@ jobs:
 
   darwin-arm64:
     needs: core
-    runs-on: macos-15
+    # Built on an Intel Mac for arm64: GitHub's arm64 macOS runners were not to be had for days
+    # (the job was cancelled, "not acquired by Runner of type hosted"). The target names the core
+    # and the service prebuild bundles, and the DMG; the check below holds every binary of the
+    # app to arm64.
+    runs-on: macos-15-intel
     env:
       SLOTH_CORE_DIR: core-dist
+      KABOSU_TARGET: aarch64-apple-darwin
     steps:
       - uses: actions/checkout@v4
 
@@ -272,6 +277,19 @@ jobs:
 
       - name: Wails build (darwin/arm64)
         run: pnpm run desktop:build:darwin:arm64
+
+      - name: Every binary of the app is arm64
+        run: |
+          app=$(ls -d apps/sloth-clash-desktop/build/bin/*.app)
+          found=0
+          while IFS= read -r f; do
+            file -b "$f" | grep -q '^Mach-O' || continue
+            found=$((found + 1))
+            archs=$(lipo -archs "$f")
+            echo "$f: $archs"
+            case " $archs " in *" arm64 "*) ;; *) echo "::error::$f is not built for arm64"; exit 1 ;; esac
+          done < <(find "$app" -type f)
+          [ "$found" -gt 0 ] || { echo "::error::no Mach-O binary in $app"; exit 1; }
 
       - name: Package DMG (darwin/arm64)
         run: pnpm run desktop:package:dmg
