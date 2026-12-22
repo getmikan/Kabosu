@@ -1,3 +1,7 @@
+## Kabosu desktop — unreleased
+
+- **Core:** Citrus updated to dev `902ad5c2de68` (2026-12-22), built with Go 1.26.12: everything in `v1.0.0-beta.4` and after it, up to the sync with mihomo Alpha `90a5d27b` (23 commits after v1.19.35). New: the Naive protocol (naiveproxy over HTTP/2 or HTTP/3, UDP over TCP), Sudoku version 2, `fragment-opts` on VLESS, Trojan and AnyTLS (the first ClientHello goes out cut into TLS records), GOST relay over WebSocket and `userkey` for Snell v6. Fixed: a server could crash the core with one oversized WebSocket control frame; Shadowsocks links with `=` padding or URL-safe base64 were dropped from a subscription; on Linux, a process of another user could take the port of the core's DNS server; on macOS, DIRECT UDP could loop back through TUN, and PROCESS-NAME rules missed an app whose updater replaced its binary; DNS forgets lookups in flight when the network changes. A port or DSCP value out of range in a rule is now a config error instead of matching another number (`DST-PORT,65537` matched port 1); an invalid TUN `dns-mode` falls back to the default with a warning instead of stopping TUN. The core changed, so the app asks once to reinstall the Kabosu service.
+
 ## Kabosu desktop `0.2.2` — 2026-12-10
 
 - **0.2.1 never came out:** its build stopped at the Apple silicon Mac, which GitHub had none of for days. 0.2.2 is that release, with everything below. Its Apple silicon build is now made on an Intel Mac for arm64, the core and the service included, and the build checks that every binary in the app is arm64.
