@@ -80,6 +80,61 @@ func TestDesyncRuntimeConfigPreflight(t *testing.T) {
 	}
 }
 
+// Every route the overlay can write, with every candidate this OS can run,
+// passes the pinned core's config check: the option names and values the app
+// generates (reject-quic, dns-fallback, udp.stable-binding, the TCP and UDP
+// transforms) are the ones the core reads. Discord's routes are generated
+// here on any OS; the app offers them on Windows only.
+func TestDesyncRuntimeConfigPreflightEveryRoute(t *testing.T) {
+	bin := os.Getenv("SLOTH_MIHOMO_BIN")
+	if bin == "" {
+		t.Skip("set SLOTH_MIHOMO_BIN to a Citrus build for the preflight")
+	}
+	doc := map[string]any{
+		"mode":         "rule",
+		"proxies":      []any{map[string]any{"name": "vpn-node", "type": "socks5", "server": "127.0.0.1", "port": 1080}},
+		"proxy-groups": []any{map[string]any{"name": "VPN", "type": "select", "proxies": []any{"vpn-node"}}},
+		"rules":        []any{"MATCH,VPN"},
+	}
+	settings := desyncRuntimeSettings{
+		Enabled: true, YouTube: true, Discord: true, DiscordUDP: true,
+		Custom: []desyncCustomRoute{
+			{ID: "0a1b2c3d", Domain: "example.org"},
+			{ID: "1a1b2c3d", Domain: "exact.example.org", Kind: desyncKindDomain},
+			{ID: "2a1b2c3d", Kind: desyncKindProcess, Process: "Telegram.exe"},
+			{ID: "3a1b2c3d", Domain: "vpn.example.org", Target: desyncRouteVPN},
+			{ID: "4a1b2c3d", Domain: "direct.example.org", Target: desyncRouteDirect},
+			{ID: "5a1b2c3d", Preset: "instagram"},
+		},
+	}
+	applyDesyncOverlay(doc, settings, nil, nil)
+	kinds := map[string]bool{}
+	for _, raw := range desyncSlice(doc["proxies"]) {
+		p, ok := raw.(map[string]any)
+		if !ok || p["type"] != "desync" {
+			continue
+		}
+		kinds["tcp"] = kinds["tcp"] || p["reject-quic"] == true
+		if u, ok := p["udp"].(map[string]any); ok && u["stable-binding"] == true {
+			kinds["udp"] = true
+		}
+	}
+	if !kinds["tcp"] || !kinds["udp"] {
+		t.Fatalf("expected TCP and UDP candidates in the overlay, got %v", kinds)
+	}
+	data, err := yaml.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := runConfigPreflight(bin, dir); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestDesyncUDPOverlayIsExplicitAndReversible(t *testing.T) {
 	doc := map[string]any{"rules": []any{"PROCESS-NAME,Discord.exe,subscription-node", "MATCH,subscription-node"}, "proxies": []any{map[string]any{"name": "subscription-node", "type": "direct"}}}
 	s := desyncRuntimeSettings{Enabled: true, YouTube: true, Discord: true, DiscordUDP: true, Caps: desynctest.Windows()}

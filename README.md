@@ -23,6 +23,7 @@ Kabosu is a client: bring your own subscription, share links or local configurat
 - Import and manage subscriptions, share links and local YAML profiles.
 - Switch proxy nodes and groups, check latency and refresh subscriptions.
 - Route traffic through the system proxy or a TUN adapter.
+- Open YouTube, Discord and the sites you choose without a VPN through Desync (experimental), with or without a subscription. See [Desync](docs/desync.md).
 - Inspect live connections, routing rules, traffic and diagnostic logs.
 - Edit routing through the visual/YAML editors, profile merges and JavaScript hooks.
 - Use English, Russian or Simplified Chinese, light/dark themes and state-aware tray icons.

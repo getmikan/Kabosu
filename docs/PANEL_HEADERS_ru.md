@@ -44,6 +44,7 @@ unix). Эндпоинты приложения вызываются только
 | `Announce-URL`, `Announcement-URL`, `X-Announce-URL`, `X-Announcement-URL` | Действие в карточке объявления |
 | `Share-Links`, `Share_Links`, `X-Share-Links`, `X-Share-Links-Policy` | Запрет копирования URL, редактирования URL и сырого файла этой подписки; имя и автообновление остаются доступны |
 | `X-Network-Stack`, `Network-Stack`, `X-NetworkStack`, `X-NetworkStack-enabled` | `system`, `gvisor`, `mixed`, `mips` задают TUN stack только этой подписки; `auto` снимает ограничение |
+| `X-Desync` | Desync в этой подписке, как в MikanApp: `allow` — решает пользователь (как без заголовка), `on` — Desync включён с сервисами по умолчанию, пока пользователь не изменит его настройки в этом профиле, `deny` — Desync выключен и не включается. Без `X-Desync` читается `X-Desync-Desktop-Mode` Sloth Clash: `off` выключает Desync один раз, `deny` — как `X-Desync: deny`. Подробно в [desync.md](desync.md#provider-control) |
 | `x-hwid-active`, `x-hwid-not-supported`, `x-hwid-max-devices-reached`, `x-hwid-limit` | Состояние панели в диагностике; уведомление на главной при достижении лимита |
 | `X-Mikan-Groups` | `base64:` JSON v1: квоты, пакеты, сброс, исчерпание, привязка серверов; карточка подписки, страница оператора, метки и фильтр узлов |
 | `X-Mikan-Sections` | `base64:` JSON v1: разделы серверов и главная группа; имена и порядок групп разделов, выбор сервера в разделе направляет главную группу (см. ниже) |
@@ -324,6 +325,7 @@ MCC-MNC (только когда проверки идут через мобил
 
 ## Проверки
 
+`desync_provider_test.go` проверяет `X-Desync` и `X-Desync-Desktop-Mode`: только HTTPS, переходы режима и запрет включения.
 `subscription_panel_test.go` проверяет разбор, границы HTTPS/лого, сброс политики,
 запрет мутаций и исполнение политики после скриптов, `subscription_sections_test.go` —
 разбор `X-Mikan-Sections` и его границы. Фронтенд дополнен проверками
