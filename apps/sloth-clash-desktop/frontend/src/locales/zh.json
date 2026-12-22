@@ -281,6 +281,8 @@
     "betaUpdatesHint": "在正式版之前获取新版本，可能存在错误。",
     "corpVpnToggle": "企业 VPN",
     "corpVpnHint": "显示企业 VPN 标签页（Cisco AnyConnect、FortiGate…）。首次连接时下载 OpenConnect。",
+    "onlineLookups": "显示出口 IP 和国旗",
+    "onlineLookupsHint": "向 ipify.org 和 ipwho.is 查询出口 IP 及其国家，并从 flagcdn.com 加载国旗图片。在规则模式下，它们可能看到您的真实 IP 地址。",
     "whatsNew": "更新内容",
     "updatePlatformNote": "自动安装仅支持 Windows — 在本平台请打开发布页更新。",
     "updateDownloading": "下载中… {{pct}}%",
@@ -525,6 +527,7 @@
       "supportShort": "支持",
       "subscriptionAnnouncement": "公告",
       "insightExit": "出口",
+      "lookupsOff": "已关闭",
       "insightDirect": "直连",
       "insightLatency": "延迟",
       "insightSpeed": "速度"

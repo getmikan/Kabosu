@@ -1694,6 +1694,8 @@ export namespace main {
   }
   export class PrivacySettings {
     hwidEnabled?: boolean
+    onlineLookupsEnabled?: boolean
+    onlineLookupsInstaller?: boolean
     killSwitch?: boolean
     killSwitchAllowLan?: boolean
     reachReports?: boolean
@@ -1705,6 +1707,8 @@ export namespace main {
     constructor(source: any = {}) {
       if ('string' === typeof source) source = JSON.parse(source)
       this.hwidEnabled = source['hwidEnabled']
+      this.onlineLookupsEnabled = source['onlineLookupsEnabled']
+      this.onlineLookupsInstaller = source['onlineLookupsInstaller']
       this.killSwitch = source['killSwitch']
       this.killSwitchAllowLan = source['killSwitchAllowLan']
       this.reachReports = source['reachReports']

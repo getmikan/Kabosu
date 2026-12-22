@@ -65,6 +65,20 @@ function main() {
     path.relative(repoRoot, destNsi),
   )
 
+  // Installer privacy page texts: BOM + CRLF, or NSIS reads them as ANSI and
+  // the page shows one long line. A missing one fails the installer build.
+  for (const lang of ['en', 'ru', 'zh']) {
+    const name = `privacy_${lang}.txt`
+    const text = fs
+      .readFileSync(path.join(path.dirname(srcNsi), name), 'utf8')
+      .replace(/\r?\n/g, '\r\n')
+    fs.writeFileSync(
+      path.join(path.dirname(destNsi), name),
+      `${bom}${text}`,
+      'utf8',
+    )
+  }
+
   if (fs.existsSync(srcVcPs1)) {
     fs.copyFileSync(srcVcPs1, destVcPs1)
     console.log(

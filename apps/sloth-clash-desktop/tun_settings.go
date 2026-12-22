@@ -148,6 +148,13 @@ type PrivacySettings struct {
 	// x-app-version) are unaffected and still sent — they are not
 	// device-unique.
 	HwidEnabled *bool `json:"hwidEnabled,omitempty"`
+	// OnlineLookupsEnabled gates the requests to third-party services behind
+	// the Home exit / direct IP rows (ipify, ipwho.is) and the flag images the
+	// frontend loads (flagcdn). nil OR true → on (default).
+	OnlineLookupsEnabled *bool `json:"onlineLookupsEnabled,omitempty"`
+	// OnlineLookupsInstaller is the Windows installer choice last applied to
+	// OnlineLookupsEnabled (privacy_lookups.go); nil = none seen yet.
+	OnlineLookupsInstaller *bool `json:"onlineLookupsInstaller,omitempty"`
 	// KillSwitch blocks every outbound connection that does not go through
 	// the VPN while a session is up (see killswitch.go). Off by default.
 	KillSwitch bool `json:"killSwitch,omitempty"`

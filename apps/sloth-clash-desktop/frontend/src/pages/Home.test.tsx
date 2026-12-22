@@ -5,6 +5,7 @@ import { I18nextProvider } from 'react-i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { main } from '../api/models'
+import { OnlineLookupsContext } from '../hooks/useOnlineLookups'
 import en from '../locales/en.json'
 import homeCss from '../styles/home.css?raw'
 import { activeNodeOf } from '../utils/activeNode'
@@ -29,8 +30,13 @@ const noop = () => {}
 const lines =
   '  тариф: 💻 Премиум\n\nосталось дней: 28\n    до 01.01.2027\nпродлить: /start'
 
-const render = (node: ReactElement) =>
-  renderToStaticMarkup(<I18nextProvider i18n={i18n}>{node}</I18nextProvider>)
+// Online lookups as App gives them once prefs.json is read: on by default.
+const render = (node: ReactElement, lookups: boolean | null = true) =>
+  renderToStaticMarkup(
+    <I18nextProvider i18n={i18n}>
+      <OnlineLookupsContext value={lookups}>{node}</OnlineLookupsContext>
+    </I18nextProvider>,
+  )
 
 const shownText = (html: string) =>
   /<p class="homeAnnouncementText[^"]*">([^<]*)<\/p>/.exec(html)?.[1]
@@ -108,12 +114,21 @@ const sections = sectionView(
 )
 
 // Home with its picker on group, as App gives it the groups and its node.
-function home(group: string) {
+function home(group: string, lookups: boolean | null = true) {
   const activeNode = activeNodeOf(groups, group, sections)
   const server = activeNode.split(' -> ').pop() ?? ''
   return render(
     <HomePage
-      state={{ connection: { status: 'connected' }, mode: { current: 'rule' } }}
+      state={{
+        connection: { status: 'connected' },
+        mode: { current: 'rule' },
+        insight: {
+          exitIp: '203.0.113.7',
+          exitFlagIso2: 'NL',
+          directIp: '198.51.100.20',
+          directFlagIso2: 'DE',
+        },
+      }}
       activeProfile={{ id: 'p1', type: 'subscription', name: 'Mikan' }}
       service={null}
       linkToast=""
@@ -153,6 +168,7 @@ function home(group: string) {
       onSelectGroup={noop}
       onSelectNode={noop}
     />,
+    lookups,
   )
 }
 
@@ -203,5 +219,27 @@ describe('server sections on Home', () => {
     expect(home('Для игр')).toContain(button)
     expect(home('Быстрые')).not.toContain(button)
     expect(home('VPN')).not.toContain(button)
+  })
+})
+
+describe('exit IP and flags on Home', () => {
+  it('shows the addresses and loads the flags while the lookups are on', () => {
+    const html = home('VPN')
+    expect(statusRow(html, en.ui.home.insightExit)).toBe('203.0.113.7')
+    expect(statusRow(html, en.ui.home.insightDirect)).toBe('198.51.100.20')
+    expect(html).toContain('https://flagcdn.com/w20/nl.png')
+  })
+
+  it('says Off and asks flagcdn.com for nothing once they are turned off', () => {
+    const html = home('VPN', false)
+    expect(statusRow(html, en.ui.home.insightExit)).toBe(en.ui.home.lookupsOff)
+    expect(statusRow(html, en.ui.home.insightDirect)).toBe(
+      en.ui.home.lookupsOff,
+    )
+    expect(html).not.toContain('flagcdn.com')
+  })
+
+  it('loads no flag before the saved choice is known', () => {
+    expect(home('VPN', null)).not.toContain('flagcdn.com')
   })
 })

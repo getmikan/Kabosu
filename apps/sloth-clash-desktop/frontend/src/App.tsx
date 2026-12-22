@@ -47,6 +47,7 @@ import {
   SetExperimentalSettings,
   SetHwidEnabled,
   SetLaunchOnStartupPreference,
+  SetOnlineLookupsEnabled,
   SetTraySettings,
   SetUISettings,
   SetUiLanguage,
@@ -123,6 +124,7 @@ import { useUpdateState } from './hooks/queries/useUpdateState'
 import { useConnectivityChecks } from './hooks/useConnectivityChecks'
 import { useDialogFocus } from './hooks/useDialogFocus'
 import { useOfflineProxyGroups } from './hooks/useOfflineProxyGroups'
+import { OnlineLookupsContext } from './hooks/useOnlineLookups'
 import { useProxyDelay } from './hooks/useProxyDelay'
 import { useRuleToggles } from './hooks/useRuleToggles'
 import { useToasts } from './hooks/useToasts'
@@ -362,6 +364,9 @@ function App() {
   // `true` here. Setting this to false omits the x-hwid header on subscription
   // import / refresh — other identity headers remain.
   const [hwidEnabled, setHwidEnabled] = useState<boolean>(true)
+  // Exit IP and flag lookups (ipify, ipwho.is, flagcdn); null until prefs.json
+  // is loaded, and nothing is requested before the saved choice is known.
+  const [onlineLookups, setOnlineLookups] = useState<boolean | null>(null)
   const [appUpdateEnabled, setAppUpdateEnabled] = useState<boolean>(true)
   // Experimental: Corporate VPN (OpenConnect) tab is opt-in, hidden by default.
   const [corpVpnEnabled, setCorpVpnEnabled] = useState<boolean>(false)
@@ -587,6 +592,8 @@ function App() {
         // toggle off.
         const rawHwid = prefs?.privacy?.hwidEnabled
         setHwidEnabled(rawHwid === false ? false : true)
+        // *bool as well: undefined/null → default on.
+        setOnlineLookups(prefs?.privacy?.onlineLookupsEnabled !== false)
         setTrayIconStyle(String((prefs as any)?.tray?.iconStyle ?? ''))
         // AppUpdate.autoCheckEnabled is *bool too: undefined/null → default on.
         const rawAppUpd = (prefs as any)?.appUpdate?.autoCheckEnabled
@@ -2268,7 +2275,8 @@ function App() {
     return t('ui.import.defaultBlurb')
   }
 
-  return (
+  // Flag images and the exit IP rows read the online lookups switch from here.
+  const view = (
     <MotionConfig
       reducedMotion="user"
       transition={{ type: 'spring', stiffness: 360, damping: 30 }}
@@ -2798,6 +2806,21 @@ function App() {
                       lang={lang}
                       settings={{ ...settings, autoConnectOnStartup }}
                       autoConnectFromProvider={autoConnectFromProvider}
+                      onlineLookups={onlineLookups}
+                      onToggleOnlineLookups={(next) => {
+                        const prev = onlineLookups
+                        setOnlineLookups(next)
+                        void SetOnlineLookupsEnabled(next)
+                          .then((prefs) =>
+                            setOnlineLookups(
+                              prefs?.privacy?.onlineLookupsEnabled !== false,
+                            ),
+                          )
+                          .catch((e) => {
+                            setOnlineLookups(prev)
+                            pushToast({ kind: 'error', message: String(e) })
+                          })
+                      }}
                       settingsBusy={settingsBusy}
                       trayAvailable={trayAvailable}
                       trayIconStyle={trayIconStyle}
@@ -3212,6 +3235,9 @@ function App() {
         <ToastHub toasts={toasts} onDismiss={dismissToast} />
       </div>
     </MotionConfig>
+  )
+  return (
+    <OnlineLookupsContext value={onlineLookups}>{view}</OnlineLookupsContext>
   )
 }
 

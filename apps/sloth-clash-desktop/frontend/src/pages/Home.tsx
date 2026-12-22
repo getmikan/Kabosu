@@ -8,6 +8,7 @@ import { FlagMark } from '../components/FlagMark'
 import { MaterialSymbol } from '../components/MaterialSymbol'
 import { ServerGroups } from '../components/ServerGroups'
 import { SubscriptionStats } from '../components/SubscriptionStats'
+import { useOnlineLookups } from '../hooks/useOnlineLookups'
 import {
   Button,
   Card,
@@ -309,6 +310,8 @@ export function HomePage({
   onSelectNode: (group: string, node: string) => void
 }) {
   const { t } = useTranslation()
+  // Settings → Show exit IP and country flags is off: the rows say so.
+  const lookupsOff = useOnlineLookups() === false
   const [diagCopied, setDiagCopied] = useState(false)
   const onCopyDiagnostics = async () => {
     try {
@@ -813,7 +816,9 @@ export function HomePage({
                 </strong>
               </StatusRow>
               <StatusRow label={t('ui.home.insightExit')}>
-                {state?.insight?.exitFlagIso2 ? (
+                {lookupsOff ? (
+                  <span className="muted">{t('ui.home.lookupsOff')}</span>
+                ) : state?.insight?.exitFlagIso2 ? (
                   <FlagValue
                     iso={String(state.insight.exitFlagIso2)}
                     text={state?.insight?.exitIp}
@@ -828,9 +833,11 @@ export function HomePage({
                 )}
               </StatusRow>
               <StatusRow label={t('ui.home.insightDirect')}>
-                {ruleMode &&
-                state?.insight?.directError &&
-                !state?.insight?.directFlagIso2 ? (
+                {ruleMode && lookupsOff ? (
+                  <span className="muted">{t('ui.home.lookupsOff')}</span>
+                ) : ruleMode &&
+                  state?.insight?.directError &&
+                  !state?.insight?.directFlagIso2 ? (
                   <span className="muted small statusErr">
                     {state.insight.directError}
                   </span>

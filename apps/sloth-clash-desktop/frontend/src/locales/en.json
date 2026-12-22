@@ -288,6 +288,8 @@
     "betaUpdatesHint": "Get new versions before the stable release. They may contain bugs.",
     "corpVpnToggle": "Corporate VPN",
     "corpVpnHint": "Show the Corporate VPN tab (Cisco AnyConnect, FortiGate…). Downloads OpenConnect on first use.",
+    "onlineLookups": "Show exit IP and country flags",
+    "onlineLookupsHint": "Asks ipify.org and ipwho.is for your exit IP and its country, and loads flag images from flagcdn.com. In Rule mode they can see your real IP address.",
     "whatsNew": "What's new",
     "updatePlatformNote": "Automatic install is Windows-only — open the release page to update on this platform.",
     "updateDownloading": "Downloading… {{pct}}%",
@@ -532,6 +534,7 @@
       "supportShort": "Support",
       "subscriptionAnnouncement": "Announcement",
       "insightExit": "Exit",
+      "lookupsOff": "Off",
       "insightDirect": "Direct",
       "insightLatency": "Latency",
       "insightSpeed": "Speed"
