@@ -64,3 +64,27 @@ func TestAppUpdateSettingsChannel(t *testing.T) {
 		}
 	}
 }
+
+// The DMGs reach a release after it is published, with their own signed
+// SHA256SUMS-macos (desktop-artifacts.yml, release-macos). The Windows updater
+// must keep reading SHA256SUMS and its signature whatever order GitHub lists
+// the assets in.
+func TestUpdaterIgnoresMacChecksums(t *testing.T) {
+	assets := []githubAsset{
+		{Name: "SHA256SUMS-macos", DownloadURL: "u/mac"},
+		{Name: "SHA256SUMS-macos.minisig", DownloadURL: "u/mac.sig"},
+		{Name: "Kabosu-macOS-arm64.dmg", DownloadURL: "u/dmg"},
+		{Name: "SHA256SUMS", DownloadURL: "u/sums"},
+		{Name: "SHA256SUMS.minisig", DownloadURL: "u/sums.sig"},
+	}
+	if name, _ := pickChecksumsAsset(assets); name != "SHA256SUMS" {
+		t.Fatalf("checksums = %q, want SHA256SUMS", name)
+	}
+	if name, _ := pickSignatureAsset(assets); name != "SHA256SUMS.minisig" {
+		t.Fatalf("signature = %q, want SHA256SUMS.minisig", name)
+	}
+	// Before release-macos ran: no Mac files at all.
+	if name, _ := pickSignatureAsset(assets[3:]); name != "SHA256SUMS.minisig" {
+		t.Fatalf("signature without Mac files = %q", name)
+	}
+}

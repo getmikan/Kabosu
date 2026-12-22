@@ -1,0 +1,75 @@
+# Re-runs the Mac jobs of a tag's Desktop artifacts run that GitHub cancelled
+# because no hosted macOS runner took them ("The job was not acquired by Runner
+# of type hosted even after multiple attempts": the job waits about 15 minutes,
+# never starts and is cancelled). The release itself is already out by then
+# (desktop-artifacts.yml publishes Windows and Linux first); a successful re-run
+# adds the DMGs through its release-macos job.
+#
+# Only runs where every unsuccessful job is a darwin-* job cancelled before it
+# got a runner (runner 0, no steps) are re-run; a real failure is left alone.
+# Up to MAX_ATTEMPTS attempts per run. Woken when a Desktop artifacts run ends,
+# and hourly for tag runs of the last 3 days in case that wake does not come.
+
+name: macOS runner retry
+
+on:
+  workflow_run:
+    workflows: ["Desktop artifacts"]
+    types: [completed]
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: macos-retry
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MAX_ATTEMPTS: '24'
+      EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
+    steps:
+      - name: Re-run Mac jobs that never got a runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          if [ -n "$EVENT_RUN_ID" ]; then
+            ids="$EVENT_RUN_ID"
+          else
+            since=$(date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%SZ)
+            ids=$(gh api -X GET "repos/$repo/actions/workflows/desktop-artifacts.yml/runs" \
+              -f event=push -f status=failure -f created=">=$since" -f per_page=30 \
+              --jq '.workflow_runs[].id')
+          fi
+          for id in $ids; do
+            read -r status conclusion attempt ref < <(gh api "repos/$repo/actions/runs/$id" \
+              --jq '[.status, (.conclusion // "none"), .run_attempt, .head_branch] | @tsv')
+            if [ "$status" != completed ] || [ "$conclusion" != failure ]; then continue; fi
+            case "$ref" in v*) ;; *) echo "run $id: $ref is not a release tag"; continue ;; esac
+            if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
+              echo "::warning::run $id ($ref) reached $attempt attempts; re-run its Mac jobs by hand"
+              continue
+            fi
+            jobs=$(gh api "repos/$repo/actions/runs/$id/attempts/$attempt/jobs?per_page=100")
+            stuck=$(jq '[.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")
+              | select((.name | startswith("darwin-")) and .conclusion == "cancelled"
+                       and (.runner_id // 0) == 0 and ((.steps // []) | length) == 0)] | length' <<<"$jobs")
+            other=$(jq '[.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")
+              | select(((.name | startswith("darwin-")) and .conclusion == "cancelled"
+                        and (.runner_id // 0) == 0 and ((.steps // []) | length) == 0) | not)] | length' <<<"$jobs")
+            if [ "$stuck" -eq 0 ] || [ "$other" -ne 0 ]; then
+              echo "run $id ($ref): $stuck Mac jobs without a runner, $other other failures: not re-run"
+              continue
+            fi
+            echo "run $id ($ref), attempt $attempt: $stuck Mac jobs never got a runner, re-running"
+            gh api -X POST "repos/$repo/actions/runs/$id/rerun-failed-jobs"
+          done

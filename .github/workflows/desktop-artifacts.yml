@@ -520,13 +520,16 @@ jobs:
             dist/Kabosu-${{ matrix.aitool }}.AppImage
             dist/Kabosu-${{ matrix.aitool }}.AppImage.zsync
 
+  # The release goes out as soon as Windows and Linux are built. GitHub's hosted
+  # macOS runners are often not to be had (the job waits 15 minutes and is
+  # cancelled, "not acquired by Runner of type hosted"), so the DMGs are added
+  # to the published release by `release-macos` once both Mac jobs succeed, on
+  # this run or a re-run of its failed jobs (macos-retry.yml re-runs them).
   release:
     if: startsWith(github.ref, 'refs/tags/')
     needs:
       - windows-amd64
       - windows-arm64
-      - darwin-arm64
-      - darwin-amd64
       - linux
     runs-on: ubuntu-latest
     permissions:
@@ -549,12 +552,17 @@ jobs:
       # step; download-artifact then adds dist/ alongside it.
       - uses: actions/checkout@v4
 
+      # Only the final Windows and Linux artifacts: not the transient
+      # unsigned-windows-* SignPath input, and not the DMGs, which a Mac job of
+      # this run may already have uploaded (release-macos publishes those).
       - uses: actions/download-artifact@v4
         with:
           path: dist
-          # Only the final per-OS release artifacts; excludes the transient
-          # unsigned-windows-* artifacts used as SignPath signing input.
-          pattern: release-*
+          pattern: release-windows-*
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: release-linux-*
 
       - name: Generate SHA256SUMS (by asset basename)
         shell: bash
@@ -564,7 +572,7 @@ jobs:
           while IFS= read -r f; do
             d=$(sha256sum "$f" | cut -d' ' -f1)
             echo "$d  $(basename "$f")" >> SHA256SUMS
-          done < <(find . -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.tar.gz' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' \) | sort)
+          done < <(find . -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.tar.gz' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' \) | sort)
           echo "----- SHA256SUMS -----"; cat SHA256SUMS
 
       - name: Sign SHA256SUMS with minisign
@@ -632,7 +640,6 @@ jobs:
           files: |
             dist/**/*.exe
             dist/**/*.tar.gz
-            dist/**/*.dmg
             dist/**/*.AppImage
             dist/**/*.AppImage.zsync
             dist/**/*.deb
@@ -650,6 +657,78 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run package-repos.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}"
+
+  # The macOS disk images, added to the release that `release` published. They
+  # get their own checksums file, SHA256SUMS-macos, minisign-signed like
+  # SHA256SUMS: the signed SHA256SUMS the Windows updater reads is never
+  # replaced, so an update that runs while this job uploads still verifies.
+  release-macos:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs:
+      - release
+      - darwin-arm64
+      - darwin-amd64
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+      MINISIGN_SIGN_PASSWORD: ${{ secrets.MINISIGN_SIGN_PASSWORD }}
+    steps:
+      - name: Refuse to publish unsigned DMGs
+        if: ${{ github.repository == 'getmikan/Kabosu' && env.MINISIGN_SECRET_KEY == '' }}
+        run: |
+          echo "::error::MINISIGN_SECRET_KEY is not set, see docs/UPDATES.md"
+          exit 1
+
+      # For the trusted keys in app_update_verify.go.
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: release-darwin-*
+
+      - name: Generate SHA256SUMS-macos
+        shell: bash
+        run: |
+          cd dist
+          : > SHA256SUMS-macos
+          while IFS= read -r f; do
+            d=$(sha256sum "$f" | cut -d' ' -f1)
+            echo "$d  $(basename "$f")" >> SHA256SUMS-macos
+          done < <(find . -type f -name '*.dmg' | sort)
+          test "$(wc -l < SHA256SUMS-macos)" -eq 2 || { echo "::error::expected 2 DMGs"; cat SHA256SUMS-macos; exit 1; }
+          echo "----- SHA256SUMS-macos -----"; cat SHA256SUMS-macos
+
+      - name: Sign SHA256SUMS-macos with minisign
+        if: ${{ env.MINISIGN_SECRET_KEY != '' }}
+        shell: bash
+        run: |
+          sudo apt-get update -y && sudo apt-get install -y minisign
+          printf '%s\n' "$MINISIGN_SECRET_KEY" > minisign.key
+          printf '%s\n' "$MINISIGN_SIGN_PASSWORD" | minisign -S -s minisign.key -m dist/SHA256SUMS-macos
+          rm -f minisign.key
+          test -f dist/SHA256SUMS-macos.minisig && echo "signed OK"
+          trusted=false
+          while IFS= read -r key; do
+            if minisign -Vm dist/SHA256SUMS-macos -P "$key"; then trusted=true; fi
+          done < <(sed -n 's/^[[:space:]]*"\(RW[A-Za-z0-9+\/=]*\)",.*/\1/p' apps/sloth-clash-desktop/app_update_verify.go)
+          if [ "$trusted" != true ]; then
+            echo "::error::SHA256SUMS-macos is not signed by a key in app_update_verify.go"
+            exit 1
+          fi
+
+      # --clobber: a re-run after a failed upload replaces what it left.
+      - name: Add the DMGs to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s globstar nullglob
+          files=(dist/**/*.dmg dist/SHA256SUMS-macos)
+          if [ -f dist/SHA256SUMS-macos.minisig ]; then files+=(dist/SHA256SUMS-macos.minisig); fi
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
 
   # winget: once getmikan.Kabosu exists in microsoft/winget-pkgs (first version
   # is submitted by hand, see packaging/winget/README.md), every tag opens the

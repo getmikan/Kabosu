@@ -18,7 +18,7 @@ In File Explorer, open the installer's **Properties → Digital Signatures**. Th
 Get-AuthenticodeSignature .\Kabosu-windows-amd64-installer.exe | Format-List Status, SignerCertificate
 ```
 
-All release files are also listed in `SHA256SUMS`, which is signed separately with the Kabosu minisign key. See [UPDATES.md](./UPDATES.md).
+All Windows and Linux release files are also listed in `SHA256SUMS`, and the macOS disk images in `SHA256SUMS-macos`; both are signed separately with the Kabosu minisign key. See [UPDATES.md](./UPDATES.md).
 
 ## Team roles
 
