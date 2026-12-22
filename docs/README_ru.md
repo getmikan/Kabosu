@@ -70,10 +70,17 @@ pnpm run desktop:packaging
 
 Обновления в приложении подписаны собственным ключом minisign Kabosu ([UPDATES.md](UPDATES.md)). Проверка подписи действует: неподписанные или подписанные другим ключом обновления Windows будут отклонены. Для SignPath, winget, AUR и Pages нужна отдельная настройка форка.
 
+## Политика подписи кода (Code signing policy)
+
+| <a href="https://signpath.org"><img src="https://avatars.githubusercontent.com/u/34448643?s=96" width="48" alt="SignPath" /></a> | Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). |
+| --- | --- |
+
+Установщики для Windows подписываются начиная с первого релиза после того, как SignPath Foundation примет Kabosu; в описании такого релиза это сказано. Более ранние релизы не подписаны. Подробнее (на английском): [политика подписи](./CODE_SIGNING.md) · [политика конфиденциальности](./PRIVACY.md).
+
 ## Участие, безопасность и лицензия
 
 Правила разработки — [CONTRIBUTING.md](../CONTRIBUTING.md), сообщения об уязвимостях — [SECURITY.md](../SECURITY.md).
 
-Спасибо **Nemu-x и участникам Sloth Clash**, а также проектам [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev), [Clash Verge](https://github.com/zzzgydi/clash-verge), [Mihomo](https://github.com/MetaCubeX/mihomo) и [Wails](https://github.com/wailsapp/wails).
+Спасибо **Nemu-x и участникам Sloth Clash**, а также проектам [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev), [Clash Verge](https://github.com/zzzgydi/clash-verge), [Mihomo](https://github.com/MetaCubeX/mihomo) и [Wails](https://github.com/wailsapp/wails). Подпись кода для Windows бесплатно предоставляет [SignPath.io](https://about.signpath.io), сертификат — [SignPath Foundation](https://signpath.org).
 
 Исходная лицензия и история проекта сохранены. Лицензия Kabosu — [GPL-3.0-only](../LICENSE).

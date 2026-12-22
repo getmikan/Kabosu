@@ -66,8 +66,15 @@ pnpm run desktop:packaging
 
 应用内更新使用 Kabosu 自有的 minisign 密钥签名（见 [UPDATES.md](UPDATES.md)）。签名验证始终生效：未签名或使用其他密钥签名的 Windows 更新会被拒绝。SignPath、winget、AUR 和 Pages 需要分支自己的配置，本文不表示这些服务已经上线。
 
+## 代码签名政策 (Code signing policy)
+
+| <a href="https://signpath.org"><img src="https://avatars.githubusercontent.com/u/34448643?s=96" width="48" alt="SignPath" /></a> | Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). |
+| --- | --- |
+
+自 SignPath Foundation 接受 Kabosu 之后的第一个版本起，Windows 安装程序都会签名，该版本的发布说明会注明。更早的版本未签名。详情（英文）：[代码签名政策](./CODE_SIGNING.md) · [隐私政策](./PRIVACY.md)。
+
 ## 贡献与许可
 
 开发指南见 [CONTRIBUTING.md](../CONTRIBUTING.md)，安全问题请按 [SECURITY.md](../SECURITY.md) 私下报告。
 
-感谢 **Nemu-x 及 Sloth Clash 贡献者**，以及 [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev)、[Clash Verge](https://github.com/zzzgydi/clash-verge)、[Mihomo](https://github.com/MetaCubeX/mihomo) 和 [Wails](https://github.com/wailsapp/wails)。原始许可和历史记录保留，Kabosu 使用 [GPL-3.0-only](../LICENSE)。
+感谢 **Nemu-x 及 Sloth Clash 贡献者**，以及 [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev)、[Clash Verge](https://github.com/zzzgydi/clash-verge)、[Mihomo](https://github.com/MetaCubeX/mihomo) 和 [Wails](https://github.com/wailsapp/wails)。Windows 代码签名由 [SignPath.io](https://about.signpath.io) 免费提供，证书由 [SignPath Foundation](https://signpath.org) 颁发。原始许可和历史记录保留，Kabosu 使用 [GPL-3.0-only](../LICENSE)。

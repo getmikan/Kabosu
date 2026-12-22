@@ -33,6 +33,9 @@ type SubscriptionPeek struct {
 	// "on" or "deny"; or "off" from X-Desync-Desktop-Mode; "" = none, see
 	// desync_provider.go): the add dialog hides "Connect Desync" under deny.
 	DesyncProviderMode string `json:"desyncProviderMode,omitempty"`
+	// WebPage: the answer was a web page, which no subscription format is (a
+	// parked or seized domain, say). Only a refresh reads it (subscription_move.go).
+	WebPage bool `json:"-"`
 }
 
 // HTTP header names that some providers use for support / docs links (first non-empty wins).
@@ -240,9 +243,12 @@ func fetchSubscriptionPeekHeaders(ctx context.Context, norm, userAgent string) (
 		return out, err
 	}
 	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 512*1024))
+	head := make([]byte, 64)
+	n, _ := io.ReadFull(resp.Body, head)
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 512*1024-int64(n)))
 
 	out.HTTPStatus = resp.StatusCode
+	out.WebPage = looksLikeWebPage(head[:n])
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		out.LastError = "HTTP " + resp.Status
 		return out, errors.New(out.LastError)

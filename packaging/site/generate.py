@@ -221,7 +221,9 @@ sudo dnf install kabosu</pre>
 
 <footer>🍋 <a href="https://github.com/{REPO}">GitHub</a> ·
 <a href="https://github.com/{REPO}/blob/main/README.md">Wiki</a> ·
-<a href="https://github.com/{REPO}/releases">All releases</a> · GPL-3.0</footer>
+<a href="https://github.com/{REPO}/releases">All releases</a> ·
+<a href="https://github.com/{REPO}/blob/main/docs/CODE_SIGNING.md">Code signing policy</a> ·
+<a href="https://github.com/{REPO}/blob/main/docs/PRIVACY.md">Privacy policy</a> · GPL-3.0</footer>
 </div><script>{JS}</script></body></html>
 """
     with open(f"{args.out}/index.html", "w", encoding="utf-8") as f:

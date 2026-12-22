@@ -148,6 +148,11 @@ func refreshSubscriptionBodyCache(ctx context.Context, dataDir, subURL, ageKey s
 	if err == nil && len(bytes.TrimSpace(body)) == 0 {
 		err = errEmptySubscriptionBody
 	}
+	// A web page never replaces the last good body: a parked domain would
+	// otherwise leave the profile with nothing to connect to.
+	if err == nil && looksLikeWebPage(body) {
+		err = errWebPageSubscriptionBody
+	}
 	if err != nil {
 		return err
 	}

@@ -408,6 +408,9 @@ export function SettingsPage({
   onSetLang,
   onSetSetting,
   onSetUiPref,
+  autoConnectFromProvider,
+  onlineLookups,
+  onToggleOnlineLookups,
   onSetLaunchOnStartup,
   onInstallService,
   serviceInfo,
@@ -479,6 +482,12 @@ export function SettingsPage({
     key: 'startMinimized' | 'autoConnectOnStartup' | 'closeToTray',
     value: boolean,
   ) => void
+  // Auto-connect on startup shows the subscription's X-Auto-Connect default:
+  // the user has not set it yet.
+  autoConnectFromProvider?: boolean
+  // Exit IP and flag lookups (ipify, ipwho.is, flagcdn); null until loaded.
+  onlineLookups: boolean | null
+  onToggleOnlineLookups: (next: boolean) => void
   onSetLaunchOnStartup: (next: boolean) => void
   onInstallService: () => void
   serviceInfo: main.ServiceRuntimeInfo | null
@@ -583,6 +592,11 @@ export function SettingsPage({
                 />
                 <SwitchRow
                   label={t('settings.autoConnectOnStartup')}
+                  description={
+                    autoConnectFromProvider
+                      ? t('settings.autoConnectFromProvider')
+                      : undefined
+                  }
                   checked={settings.autoConnectOnStartup}
                   onChange={(v) => onSetUiPref('autoConnectOnStartup', v)}
                 />
@@ -591,6 +605,13 @@ export function SettingsPage({
                   checked={settings.closeToTray}
                   disabled={!trayAvailable}
                   onChange={(v) => onSetUiPref('closeToTray', v)}
+                />
+                <SwitchRow
+                  label={t('settings.onlineLookups')}
+                  description={t('settings.onlineLookupsHint')}
+                  checked={onlineLookups === true}
+                  disabled={onlineLookups === null}
+                  onChange={onToggleOnlineLookups}
                 />
                 <SwitchRow
                   label={t('settings.corpVpnToggle')}

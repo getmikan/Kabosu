@@ -14,6 +14,7 @@ export {
   SetHwidEnabled,
   SetKillSwitch,
   SetLaunchOnStartupPreference,
+  SetOnlineLookupsEnabled,
   SetTraySettings,
   SetUISettings,
   SetUiLanguage,

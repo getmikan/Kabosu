@@ -411,6 +411,10 @@ export function SetLaunchOnStartupPreference(arg1: boolean): Promise<void>
 
 export function SetMode(arg1: string): Promise<main.AppState>
 
+export function SetOnlineLookupsEnabled(
+  arg1: boolean,
+): Promise<main.DesktopPrefs>
+
 export function SetProfileAgeSecretKey(
   arg1: string,
   arg2: string,
