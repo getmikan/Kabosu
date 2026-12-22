@@ -69,9 +69,19 @@ from a key that `app_update_verify.go` does not trust.
 2. Push a tag `vX.Y.Z`. The **Desktop artifacts** workflow:
    - builds Windows installer `.exe` (exposed as a raw release asset),
      macOS `.dmg`, Linux `.tar.gz`;
-   - generates `SHA256SUMS` over the assets (by basename);
+   - generates `SHA256SUMS` over the Windows and Linux assets (by basename);
    - **minisign-signs** it → `SHA256SUMS.minisig`;
-   - publishes everything to the GitHub release.
+   - publishes the release as soon as Windows and Linux are built;
+   - adds the two `.dmg` once both Mac jobs succeed (`release-macos`), with
+     their own `SHA256SUMS-macos` + `SHA256SUMS-macos.minisig`, signed with the
+     same key. `SHA256SUMS` is never replaced after publishing, so the Windows
+     updater verifies the same file before and after the DMGs arrive.
+   GitHub's hosted macOS runners are often not to be had: the job waits about
+   15 minutes and is cancelled ("not acquired by Runner of type hosted").
+   `macos-retry.yml` then re-runs the failed Mac jobs of that tag's run (when
+   the run ends, and hourly for 3 days, up to 24 attempts); **Re-run failed
+   jobs** on the run does the same by hand. Only the Mac jobs and
+   `release-macos` run again.
 3. A tag with a suffix (`vX.Y.Z-beta.N`) makes a **prerelease**: signed the same
    way, but it only reaches the beta channel. The stable channel queries
    `releases/latest`, which GitHub excludes prereleases from.

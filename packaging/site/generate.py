@@ -201,7 +201,7 @@ def main():
 <a href="{DL}/kabosu-linux-arm64.tar.gz">{IC_TARGZ}tar.gz</a></div>
 </div>
 <p class="muted">Verify downloads against <a style="color:var(--accent)" href="{DL}/SHA256SUMS">SHA256SUMS</a>
-(minisign-signed: <a style="color:var(--accent)" href="{DL}/SHA256SUMS.minisig">.minisig</a>).</p>
+(minisign-signed: <a style="color:var(--accent)" href="{DL}/SHA256SUMS.minisig">.minisig</a>), the macOS images against <a style="color:var(--accent)" href="{DL}/SHA256SUMS-macos">SHA256SUMS-macos</a> (<a style="color:var(--accent)" href="{DL}/SHA256SUMS-macos.minisig">.minisig</a>).</p>
 
 <h2>Install via package manager (auto-updates)</h2>
 <h3 style="margin:18px 0 8px">Debian / Ubuntu</h3>
