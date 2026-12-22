@@ -977,6 +977,68 @@ export namespace main {
       return a
     }
   }
+  export class DesyncCustomEntry {
+    id: string
+    domain: string
+    process?: string
+    kind?: string
+    route?: string
+    service?: string
+    enabled: boolean
+
+    static createFrom(source: any = {}) {
+      return new DesyncCustomEntry(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.id = source['id']
+      this.domain = source['domain']
+      this.process = source['process']
+      this.kind = source['kind']
+      this.route = source['route']
+      this.service = source['service']
+      this.enabled = source['enabled']
+    }
+  }
+  export class DesyncSettings {
+    enabled: boolean
+    youtube: boolean
+    discord: boolean
+    discordUDP: boolean
+    custom?: DesyncCustomEntry[]
+
+    static createFrom(source: any = {}) {
+      return new DesyncSettings(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.enabled = source['enabled']
+      this.youtube = source['youtube']
+      this.discord = source['discord']
+      this.discordUDP = source['discordUDP']
+      this.custom = this.convertValues(source['custom'], DesyncCustomEntry)
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
+    }
+  }
   export class MikanSection {
     id: number
     name: string
@@ -1154,6 +1216,7 @@ export namespace main {
     id: string
     name: string
     type: string
+    kind?: string
     url?: string
     ageSecretKey?: string
     subscriptionInfo?: string
@@ -1177,6 +1240,8 @@ export namespace main {
     scriptLastDurationMs?: number
     skipAutoConfig?: boolean
     lastGoodGroup?: string
+    desync?: DesyncSettings
+    desyncProviderMode?: string
 
     static createFrom(source: any = {}) {
       return new Profile(source)
@@ -1188,6 +1253,7 @@ export namespace main {
       this.id = source['id']
       this.name = source['name']
       this.type = source['type']
+      this.kind = source['kind']
       this.url = source['url']
       this.ageSecretKey = source['ageSecretKey']
       this.subscriptionInfo = source['subscriptionInfo']
@@ -1211,6 +1277,8 @@ export namespace main {
       this.scriptLastDurationMs = source['scriptLastDurationMs']
       this.skipAutoConfig = source['skipAutoConfig']
       this.lastGoodGroup = source['lastGoodGroup']
+      this.desync = this.convertValues(source['desync'], DesyncSettings)
+      this.desyncProviderMode = source['desyncProviderMode']
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1714,6 +1782,28 @@ export namespace main {
       this.reachReports = source['reachReports']
     }
   }
+  export class DesyncNetworkCache {
+    network: string
+    youtube?: string
+    discord?: string
+    voice?: string
+    custom?: Record<string, string>
+    updated: number
+
+    static createFrom(source: any = {}) {
+      return new DesyncNetworkCache(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.network = source['network']
+      this.youtube = source['youtube']
+      this.discord = source['discord']
+      this.voice = source['voice']
+      this.custom = source['custom']
+      this.updated = source['updated']
+    }
+  }
   export class RealitySettings {
     mlkem?: string
     clientVersion?: string
@@ -1773,6 +1863,7 @@ export namespace main {
     traffic: TrafficSettings
     connection: ConnectionSettings
     reality: RealitySettings
+    desyncCache?: DesyncNetworkCache[]
     privacy: PrivacySettings
     appUpdate: AppUpdateSettings
     experimental: ExperimentalSettings
@@ -1795,6 +1886,10 @@ export namespace main {
         ConnectionSettings,
       )
       this.reality = this.convertValues(source['reality'], RealitySettings)
+      this.desyncCache = this.convertValues(
+        source['desyncCache'],
+        DesyncNetworkCache,
+      )
       this.privacy = this.convertValues(source['privacy'], PrivacySettings)
       this.appUpdate = this.convertValues(
         source['appUpdate'],
@@ -1812,6 +1907,270 @@ export namespace main {
         AppRoutingSettings,
       )
       this.lang = source['lang']
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
+    }
+  }
+  export class DesyncAutoAttempt {
+    at: number
+    network?: string
+    service: string
+    candidate: string
+    target?: string
+    preset?: string
+    ok: boolean
+    code?: string
+    durationMS: number
+    sent?: number
+    received?: number
+
+    static createFrom(source: any = {}) {
+      return new DesyncAutoAttempt(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.at = source['at']
+      this.network = source['network']
+      this.service = source['service']
+      this.candidate = source['candidate']
+      this.target = source['target']
+      this.preset = source['preset']
+      this.ok = source['ok']
+      this.code = source['code']
+      this.durationMS = source['durationMS']
+      this.sent = source['sent']
+      this.received = source['received']
+    }
+  }
+  export class DesyncAutoService {
+    route?: string
+    phase: string
+    candidate?: string
+    attempt: number
+    total: number
+    code?: string
+    updated: number
+
+    static createFrom(source: any = {}) {
+      return new DesyncAutoService(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.route = source['route']
+      this.phase = source['phase']
+      this.candidate = source['candidate']
+      this.attempt = source['attempt']
+      this.total = source['total']
+      this.code = source['code']
+      this.updated = source['updated']
+    }
+  }
+  export class DesyncAutoStatus {
+    running: boolean
+    network?: string
+    youtube: DesyncAutoService
+    discord: DesyncAutoService
+    voice: DesyncAutoService
+    custom?: Record<string, DesyncAutoService>
+    attempts: DesyncAutoAttempt[]
+
+    static createFrom(source: any = {}) {
+      return new DesyncAutoStatus(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.running = source['running']
+      this.network = source['network']
+      this.youtube = this.convertValues(source['youtube'], DesyncAutoService)
+      this.discord = this.convertValues(source['discord'], DesyncAutoService)
+      this.voice = this.convertValues(source['voice'], DesyncAutoService)
+      this.custom = this.convertValues(
+        source['custom'],
+        DesyncAutoService,
+        true,
+      )
+      this.attempts = this.convertValues(source['attempts'], DesyncAutoAttempt)
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
+    }
+  }
+  export class DesyncCapability {
+    method: string
+    supported: boolean
+    reason?: string
+    inferred?: boolean
+    conditional?: boolean
+
+    static createFrom(source: any = {}) {
+      return new DesyncCapability(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.method = source['method']
+      this.supported = source['supported']
+      this.reason = source['reason']
+      this.inferred = source['inferred']
+      this.conditional = source['conditional']
+    }
+  }
+  export class DesyncStrategy {
+    id: string
+    name: string
+    protocol: string
+    kind: string
+    variant: number
+    description: string
+    available: boolean
+    reason?: string
+    tried: boolean
+
+    static createFrom(source: any = {}) {
+      return new DesyncStrategy(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.id = source['id']
+      this.name = source['name']
+      this.protocol = source['protocol']
+      this.kind = source['kind']
+      this.variant = source['variant']
+      this.description = source['description']
+      this.available = source['available']
+      this.reason = source['reason']
+      this.tried = source['tried']
+    }
+  }
+  export class DesyncCapabilityReport {
+    os: string
+    methods: DesyncCapability[]
+    strategies: DesyncStrategy[]
+
+    static createFrom(source: any = {}) {
+      return new DesyncCapabilityReport(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.os = source['os']
+      this.methods = this.convertValues(source['methods'], DesyncCapability)
+      this.strategies = this.convertValues(source['strategies'], DesyncStrategy)
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs))
+      } else if ('object' === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key])
+          }
+          return a
+        }
+        return new classs(a)
+      }
+      return a
+    }
+  }
+
+  export class DesyncRuleInput {
+    kind: string
+    value: string
+    route: string
+
+    static createFrom(source: any = {}) {
+      return new DesyncRuleInput(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.kind = source['kind']
+      this.value = source['value']
+      this.route = source['route']
+    }
+  }
+  export class DesyncService {
+    id: string
+    name: string
+    domains: string[]
+
+    static createFrom(source: any = {}) {
+      return new DesyncService(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.id = source['id']
+      this.name = source['name']
+      this.domains = source['domains']
+    }
+  }
+
+  export class DesyncStatus {
+    settings: DesyncSettings
+    platform: string
+    coreSupported: boolean
+    udpCoreSupported: boolean
+    connected: boolean
+    mode: string
+    traffic: string
+    desyncOnly: boolean
+    providerMode: string
+
+    static createFrom(source: any = {}) {
+      return new DesyncStatus(source)
+    }
+
+    constructor(source: any = {}) {
+      if ('string' === typeof source) source = JSON.parse(source)
+      this.settings = this.convertValues(source['settings'], DesyncSettings)
+      this.platform = source['platform']
+      this.coreSupported = source['coreSupported']
+      this.udpCoreSupported = source['udpCoreSupported']
+      this.connected = source['connected']
+      this.mode = source['mode']
+      this.traffic = source['traffic']
+      this.desyncOnly = source['desyncOnly']
+      this.providerMode = source['providerMode']
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -2235,6 +2594,7 @@ export namespace main {
     subscriptionInfo?: string
     subscriptionSupportUrl?: string
     subscriptionAnnouncement?: string
+    desyncProviderMode?: string
 
     static createFrom(source: any = {}) {
       return new SubscriptionPeek(source)
@@ -2251,6 +2611,7 @@ export namespace main {
       this.subscriptionInfo = source['subscriptionInfo']
       this.subscriptionSupportUrl = source['subscriptionSupportUrl']
       this.subscriptionAnnouncement = source['subscriptionAnnouncement']
+      this.desyncProviderMode = source['desyncProviderMode']
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {

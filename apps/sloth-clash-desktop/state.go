@@ -51,7 +51,13 @@ type Profile struct {
 	ID    string             `json:"id"`
 	Name  string             `json:"name"`
 	Type  string             `json:"type"`
-	URL   string             `json:"url,omitempty"`
+	// Kind is what the profile is made of: "" = a subscription or local
+	// config (every profile saved before Kind existed), "desync-only" = no
+	// subscription and no nodes, only the Desync routes plus MATCH,DIRECT
+	// (profile_desync_only.go). Such a profile has Type "local" (no remote
+	// source) and never carries a URL, templates or a script.
+	Kind string `json:"kind,omitempty"`
+	URL  string `json:"url,omitempty"`
 	// AgeSecretKey is the optional age identity (AGE-SECRET-KEY-…) used to
 	// decrypt an age-encrypted subscription body; empty = plain subscription.
 	// Same trust domain as URL (both are bearer secrets in profiles.json).
@@ -116,6 +122,14 @@ type Profile struct {
 	// fallbacks (anchor / first-safe) never touch it, so the stored value
 	// always reflects genuine user intent.
 	LastGoodGroup string `json:"lastGoodGroup,omitempty"`
+	// Desync is this profile's Desync settings (desync_profile.go): whether
+	// it is on and what it covers. nil = never changed (the defaults, off
+	// unless the operator turns it on).
+	Desync *DesyncSettings `json:"desync,omitempty"`
+	// DesyncProviderMode is the operator's last applied Desync policy from
+	// the subscription's headers ("allow", "on", "off", "deny" or "",
+	// desync_provider.go). Under "deny" Desync on this profile stays off.
+	DesyncProviderMode string `json:"desyncProviderMode,omitempty"`
 }
 
 // ProfilePaths exposes on-disk locations for a profile runtime directory.

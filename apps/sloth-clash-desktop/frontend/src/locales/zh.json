@@ -530,7 +530,12 @@
       "lookupsOff": "已关闭",
       "insightDirect": "直连",
       "insightLatency": "延迟",
-      "insightSpeed": "速度"
+      "insightSpeed": "速度",
+      "desyncOnlySubtitle": "仅 Desync · 无 VPN",
+      "desyncOnlyRuleOnly": "仅 Desync 配置只能使用规则模式：Desync 路由本身就是规则，全局模式没有可用的服务器",
+      "desyncOnlyNoServers": "无 · 仅 Desync 路由",
+      "desyncAltQuestion": "没有 VPN 订阅？",
+      "desyncAltLink": "无需 VPN 解锁 YouTube 和 Discord"
     },
     "profiles": {
       "title": "配置",
@@ -570,7 +575,14 @@
         "namePlaceholderUrl": "留空 = 使用服务端 Profile-Title",
         "namePlaceholderPaste": "留空 = “本地配置”",
         "pasteFromClipboard": "从剪贴板粘贴",
-        "loadFromFile": "从文件加载…"
+        "loadFromFile": "从文件加载…",
+        "desyncAltQuestion": "没有 VPN 订阅？",
+        "desyncAltLink": "仅 Desync（无 VPN）",
+        "desyncConnect": "为此订阅启用 Desync",
+        "desyncConnectHint": "YouTube、Discord 和你的 Desync 网站将绕过订阅，Desync 无效时回退到订阅。不确定时请勿勾选：之后可在 Desync 中开启。",
+        "desyncChecking": "正在检查服务商是否允许 Desync…",
+        "desyncDenied": "你的服务商不允许此订阅使用 Desync。",
+        "desyncDeniedAtImport": "已添加订阅但未启用 Desync：服务商不允许。"
       },
       "editInfo": {
         "title": "编辑配置信息",
@@ -684,7 +696,13 @@
         "clearedBanner": "脚本已清除",
         "badgeTitle": "该配置文件的脚本在上次运行时失败"
       },
-      "daysLeft_other": "剩余 {{count}} 天"
+      "daysLeft_other": "剩余 {{count}} 天",
+      "desyncOnly": {
+        "desyncOn": "无 VPN · Desync 已开启",
+        "editBlurb": "仅 Desync 配置没有订阅，只能修改名称。",
+        "configure": "设置",
+        "configureAria": "Desync 设置"
+      }
     },
     "proxies": {
       "title": "代理",
@@ -723,7 +741,8 @@
       "hiddenChipHint": "此分组被订阅标记为隐藏。",
       "chainHint": "Citrus 链：跳转顺序由配置定义，检测和路由健康由核心管理。",
       "chainFailed": "链路失败",
-      "offlineHint": "内核未运行：所选服务器将在连接后立即生效。"
+      "offlineHint": "内核未运行：所选服务器将在连接后立即生效。",
+      "desyncOnlyEmpty": "此配置没有代理服务器——只有 Desync 路由，其余流量直连。"
     },
     "rules": {
       "title": "规则",
@@ -1098,5 +1117,204 @@
     "when": "仅针对来自 mikan 面板的订阅发送报告，最多每 15 分钟一次，或按面板要求的间隔。",
     "changes": "连接期间，Kabosu 会询问面板服务器是否有变化，并立即应用新的订阅。",
     "reports": "问题报告只在您主动发送时才会发出。"
+  },
+  "desync": {
+    "title": "Desync",
+    "enabled": "启用 Desync",
+    "unsupportedCore": "此版本未包含兼容的内核。",
+    "voice": "Discord 语音",
+    "checkNetwork": "检查网络",
+    "enableTun": "开启 TUN",
+    "enablingTun": "正在开启 TUN…",
+    "reconnectVoice": "重新连接语音",
+    "reconnecting": "正在重新连接…",
+    "reconnected": "Discord 正在重新连接语音",
+    "reconnectedNone": "没有可重新连接的语音连接",
+    "copy": "复制诊断",
+    "copying": "正在生成报告…",
+    "copied": "已复制",
+    "loading": "正在加载设置…",
+    "phase": {
+      "disabled": "已关闭",
+      "connect": "请先在首页连接",
+      "rule": "请选择规则模式",
+      "needs_tun": "语音需要启用 TUN",
+      "waiting": "等待 Discord 语音连接",
+      "testing": "正在选择策略 · {{attempt}}/{{total}}",
+      "ready": "HTTPS 可用 · 自动",
+      "observing": "正在检查语音流量，必要时重新加入频道",
+      "transport": "检测到 UDP 双向通信",
+      "media": "检测到双向媒体流量",
+      "receiving": "正在接收媒体流量",
+      "partial": "一个媒体连接已停滞，其他连接仍在工作",
+      "interrupted": "UDP 通信中断，正在等待恢复",
+      "failed": "Desync 和 VPN 均不可用 · 将自动重试",
+      "checking": "正在确认连接故障",
+      "profile": "走 VPN（Desync 在此无效）",
+      "profile_failed": "VPN 也不可用 · 正在重试",
+      "queued": "等待检测",
+      "not_needed": "未被封锁 · 无需 Desync",
+      "unavailable": "Desync 无法解锁此网站",
+      "no_strategy": "没有可用的策略 · 暂时直连，将自动重试",
+      "failed_direct": "Desync 不可用 · 将自动重试",
+      "fixed": "默认策略 · 应用无法测试",
+      "route_vpn": "走 VPN",
+      "route_direct": "直连"
+    },
+    "copyFailed": "无法复制诊断信息",
+    "homeChipAria": "Desync 状态 · 打开 Desync",
+    "error": {
+      "unsupported_core": "此版本的内核不支持 Desync。",
+      "unsupported_udp_core": "此版本的内核不支持通过 Desync 的 Discord 语音。",
+      "no_selection": "请先开启一个服务或添加一个网站。",
+      "discord_platform": "通过 Desync 的 Discord 仅支持 Windows。",
+      "no_profile": "请先添加或选择一个配置：Desync 设置保存在配置中。",
+      "provider_denied": "你的服务商不允许此订阅使用 Desync。"
+    },
+    "custom": {
+      "title": "我的规则",
+      "hint": "按你的方式发送网站或应用的流量：通过 Desync（自动找到可用策略）、通过 VPN 或直连。你的规则优先于订阅的规则。",
+      "inputLabel": "域名",
+      "add": "添加",
+      "remove": "移除 {{domain}}",
+      "ipHint": "很可能按 IP 地址封锁；将通过 VPN 访问。",
+      "ipHintDirect": "很可能按 IP 地址封锁。没有 VPN 时此网站仍无法访问。",
+      "limitReached": "最多 {{limit}} 条规则。",
+      "homeItem": "我的规则 {{count}}",
+      "error": {
+        "empty": "请输入域名，例如 example.com。",
+        "invalid": "这不是有效的域名。",
+        "ip": "请输入域名，而不是 IP 地址。",
+        "wildcard": "请输入不带 * 或 +. 的域名，子域名会自动包含。",
+        "public_suffix": "请输入网站的域名，而不是 com 或 co.uk 这样的整个后缀。",
+        "builtin": "该域名已由内置的 YouTube 或 Discord 开关覆盖。",
+        "duplicate": "该规则已在列表中。",
+        "limit": "最多 {{limit}} 条规则和热门服务可以通过 Desync。请移除一条，或将此规则改为 VPN 或直连。",
+        "not_found": "该条目已不存在，列表已刷新。",
+        "service_overlap": "已被热门服务 {{name}} 覆盖。",
+        "unknown_service": "此版本中没有该服务。",
+        "rule_limit": "最多可以添加 {{limit}} 条规则。",
+        "invalid_process": "请输入应用的进程名，例如 Telegram.exe。",
+        "invalid_kind": "请选择规则匹配的内容。",
+        "invalid_route": "请选择规则发送流量的方式。",
+        "no_vpn": "此配置没有 VPN。请选择 Desync 或直连。",
+        "process_empty": "请输入进程名，例如 Telegram.exe。",
+        "process_wildcard": "请输入准确的进程名，不要包含 * 或 ?。",
+        "process_duplicate": "该应用已在列表中。"
+      },
+      "hintDesyncOnly": "让网站或应用通过 Desync（自动找到可用策略）或直连。"
+    },
+    "lead": "YouTube、Discord 和你添加的网站将通过 Desync 直连，不走 VPN。Desync 无效时改走 VPN。",
+    "leadDesyncOnly": "无需 VPN 即可解锁 YouTube、Discord 和你添加的网站，其余流量直连。",
+    "summary": {
+      "status": "状态",
+      "covers": "范围",
+      "nothing": "未选择",
+      "open": "打开"
+    },
+    "onboarding": {
+      "title": "无需 VPN 解锁",
+      "lead": "YouTube、Discord 和你添加的网站将通过 Desync 访问，其余流量直连。",
+      "hint": {
+        "youtube": "视频和网站",
+        "discord": "聊天和语音"
+      },
+      "nameLabel": "配置名称",
+      "defaultName": "仅 Desync",
+      "needSelection": "请开启一个服务或添加一个网站。",
+      "create": "创建配置",
+      "creating": "正在创建…",
+      "created": "“{{name}}”已启用：Desync 已开启。",
+      "notCreated": "配置未创建，请重试。"
+    },
+    "services": {
+      "title": "热门服务",
+      "more": "另外 {{count}} 个",
+      "less": "收起",
+      "shared": "{{domains}} 也经由此路由：它与 {{names}} 共用，因此其他网站上的 {{names}} 图片也会走这里。",
+      "replaced_other": "已替换 {{domains}}：{{name}} 已涵盖。",
+      "error": {
+        "duplicate": "该服务已在列表中。",
+        "limit": "最多 {{limit}} 个热门服务和规则可以通过 Desync。请先移除一个，或将某条规则改为 VPN 或直连。",
+        "not_found": "该服务条目已不存在，列表已刷新。",
+        "unknown_service": "此版本中没有该服务。"
+      }
+    },
+    "strategy": {
+      "line": "策略：{{strategy}}",
+      "voiceLine": "语音策略：{{strategy}}",
+      "named": "{{name}}，方案 {{variant}}",
+      "automatic": "自动选择",
+      "kind": {
+        "tlsrec": "拆分 TLS 记录",
+        "tlsrec-random": "在随机位置拆分 TLS 记录",
+        "split": "拆分第一个数据包",
+        "split-random": "在随机位置拆分第一个数据包",
+        "tlsrec-split": "拆分 TLS 记录和第一个数据包",
+        "split-wait": "拆分第一个数据包并等待送达",
+        "disorder": "乱序发送第一部分",
+        "oob": "添加带外字节",
+        "disorder-oob": "乱序发送并添加带外字节",
+        "fake": "先发送诱饵数据包",
+        "fake-split": "拆分并先发送诱饵数据包",
+        "udp-zero": "先发送诱饵数据报",
+        "udp-quic": "先发送诱饵 QUIC 数据包"
+      },
+      "catalogDefault": "默认"
+    },
+    "caps": {
+      "title": "这台电脑支持的功能",
+      "count": "{{supported}}/{{total}} 种方法可用",
+      "note": "这是此版本应用在本系统上能做到的事情，并非网络测试：哪种方法有效取决于你的网络。",
+      "supported": "可用",
+      "supportedInferred": "可用 · 时机为估算",
+      "inferredHint": "受支持，但等待的时机是估算的，而不是从系统读取的。",
+      "unsupported": "不可用",
+      "strategies": "自动选择会在这台电脑上尝试 {{total}} 种策略中的 {{tried}} 种。",
+      "method": {
+        "tlsrec": "拆分 TLS 记录",
+        "split": "拆分第一个数据包",
+        "split-wait-sent": "等待分段发出",
+        "split-wait-acked": "等待分段送达",
+        "disorder": "乱序发送分段",
+        "oob": "带外字节",
+        "fake-tcp": "诱饵数据包（网站）",
+        "fake-udp": "诱饵数据包（语音）"
+      }
+    },
+    "rules": {
+      "kindLabel": "规则类型",
+      "routeLabel": "路由",
+      "kind": {
+        "suffix": "域名及子域名",
+        "domain": "精确域名",
+        "process": "应用"
+      },
+      "kindShort": {
+        "suffix": "含子域名",
+        "domain": "精确域名",
+        "process": "应用"
+      },
+      "route": {
+        "desync": "Desync（自动）",
+        "vpn": "VPN",
+        "direct": "直连"
+      },
+      "valueLabel": {
+        "domain": "域名",
+        "process": "进程名"
+      },
+      "save": "保存",
+      "cancel": "取消",
+      "edit": "编辑 {{value}}",
+      "processHint": "应用无法像网站一样测试，因此 Desync 对它使用默认策略。"
+    },
+    "provider": {
+      "denied": "已被服务商禁用：此订阅不允许使用 Desync。",
+      "turnedOff": "服务商已为此订阅关闭 Desync。你可以重新开启。",
+      "recommended": "你的服务商建议为此订阅启用 Desync。"
+    },
+    "experimental": "实验性",
+    "experimentalHint": "Desync 是新功能：可能并非在所有网络中都有效，其选项也可能仍会变化。"
   }
 }

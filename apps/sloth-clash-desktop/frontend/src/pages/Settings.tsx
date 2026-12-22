@@ -2,6 +2,7 @@ import { type CSSProperties, type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { main } from '../api/models'
+import { DesyncSummaryCard } from '../components/desync/DesyncSummaryCard'
 import {
   KillSwitchCard,
   type KillSwitchView,
@@ -415,6 +416,7 @@ export function SettingsPage({
   serviceInfo,
   onEnsureTun,
   onShowTunModal,
+  onOpenDesync,
   onApplyDefaultAutoUpdate,
   onRefreshAllSubs,
   onExportDiagnostics,
@@ -491,6 +493,8 @@ export function SettingsPage({
   serviceInfo: main.ServiceRuntimeInfo | null
   onEnsureTun: () => void
   onShowTunModal: () => void
+  /** Opens the Desync dialog; without it the Desync card is not shown. */
+  onOpenDesync?: () => void
   onApplyDefaultAutoUpdate: () => void
   onRefreshAllSubs: () => void
   onExportDiagnostics: () => void
@@ -698,6 +702,15 @@ export function SettingsPage({
               style={{ '--i': 0 } as CSSProperties}
             >
               <KillSwitchCard state={killSwitch} connected={connected} />
+              {onOpenDesync ? (
+                <DesyncSummaryCard
+                  connected={connected}
+                  mode={String(state?.mode?.current ?? '')}
+                  traffic={String(state?.traffic ?? '')}
+                  profileId={String(state?.profile?.activeProfileId ?? '')}
+                  onOpen={onOpenDesync}
+                />
+              ) : null}
               <section className="stCard">
                 <SectionHead icon="proxies">
                   {t('settings.connection')}

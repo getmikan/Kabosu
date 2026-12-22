@@ -74,11 +74,7 @@ function AgeKeySection({
   if (!open) {
     return (
       <div className="edRowActions">
-        <Button
-          variant="tonal"
-          icon="shield"
-          onClick={() => setOpen(true)}
-        >
+        <Button variant="tonal" icon="shield" onClick={() => setOpen(true)}>
           {t('ui.profiles.editInfo.ageSection')}
         </Button>
       </div>
@@ -124,11 +120,7 @@ function AgeKeySection({
             { value: 'hybrid', label: 'MLKEM768-X25519' },
           ]}
         />
-        <Button
-          variant="tonal"
-          busy={genBusy}
-          onClick={() => void generate()}
-        >
+        <Button variant="tonal" busy={genBusy} onClick={() => void generate()}>
           {t('ui.profiles.editInfo.generateAgePair')}
         </Button>
         {publicKey ? (
@@ -151,6 +143,7 @@ export function ProfileEditInfoModal({
   name,
   url,
   urlLocked = false,
+  desyncOnly = false,
   autoEnabled,
   autoInterval,
   ageKey,
@@ -170,6 +163,8 @@ export function ProfileEditInfoModal({
   name: string
   url: string
   urlLocked?: boolean
+  /** A Desync-only profile: no subscription, so only the name is editable. */
+  desyncOnly?: boolean
   autoEnabled: boolean
   autoInterval: string
   ageKey: string
@@ -200,71 +195,135 @@ export function ProfileEditInfoModal({
           <Button variant="text" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button
-            disabled={!name.trim()}
-            onClick={() => onSave(target.id)}
-          >
+          <Button disabled={!name.trim()} onClick={() => onSave(target.id)}>
             {t('common.save')}
           </Button>
         </>
       }
     >
       <div className="edBody">
-        <p className="edBlurb">{t('ui.profiles.editInfo.blurb')}</p>
+        <p className="edBlurb">
+          {desyncOnly
+            ? t('ui.profiles.desyncOnly.editBlurb')
+            : t('ui.profiles.editInfo.blurb')}
+        </p>
         <TextField
           label={t('ui.profiles.editInfo.name')}
           value={name}
           onChange={onNameChange}
           autoFocus
         />
-        <TextField
-          label={t('ui.profiles.editInfo.subscriptionUrl')}
-          value={urlLocked ? '' : url}
-          disabled={urlLocked}
-          hint={urlLocked ? t('panel.shareLocked') : undefined}
-          onChange={onUrlChange}
-          placeholder={t('ui.profiles.editInfo.urlPlaceholder')}
-        />
-        <div className="edGrid">
-          <div className="edSwitchTile">
-            <SwitchRow
-              label={t('ui.profiles.editInfo.autoUpdate')}
-              checked={autoEnabled}
-              onChange={() => onAutoEnabledToggle()}
-            />
-          </div>
-          <TextField
-            label={t('ui.profiles.editInfo.intervalMinutes')}
-            value={autoInterval}
-            onChange={onAutoIntervalChange}
-            placeholder="360"
+        {desyncOnly ? null : (
+          <SubscriptionFields
+            targetId={target.id}
+            url={url}
+            urlLocked={urlLocked}
+            name={name}
+            autoEnabled={autoEnabled}
+            autoInterval={autoInterval}
+            ageKey={ageKey}
+            onAgeKeyChange={onAgeKeyChange}
+            onGenerateAgeKeyPair={onGenerateAgeKeyPair}
+            onDeriveAgePublicKey={onDeriveAgePublicKey}
+            onUrlChange={onUrlChange}
+            onAutoEnabledToggle={onAutoEnabledToggle}
+            onAutoIntervalChange={onAutoIntervalChange}
+            onCopyUrl={onCopyUrl}
+            onCopyName={onCopyName}
           />
-        </div>
-        <AgeKeySection
-          key={target.id}
-          ageKey={ageKey}
-          onAgeKeyChange={onAgeKeyChange}
-          onGenerateAgeKeyPair={onGenerateAgeKeyPair}
-          onDeriveAgePublicKey={onDeriveAgePublicKey}
-          onCopyText={onCopyName}
-        />
-        <div className="edRowActions">
-          <Button
-            variant="outlined"
-            disabled={urlLocked || !url.trim()}
-            onClick={() => onCopyUrl(url.trim())}
-          >
-            {t('ui.profiles.editInfo.copyUrl')}
-          </Button>
-          <Button
-            variant="outlined"
-            disabled={!name.trim()}
-            onClick={() => onCopyName(name.trim())}
-          >
-            {t('ui.profiles.editInfo.copyName')}
-          </Button>
-        </div>
+        )}
       </div>
     </Dialog>
+  )
+}
+
+// The subscription's own fields: its URL, auto-update, the age key and the
+// copy buttons. A Desync-only profile has none of them.
+function SubscriptionFields({
+  targetId,
+  url,
+  urlLocked,
+  name,
+  autoEnabled,
+  autoInterval,
+  ageKey,
+  onAgeKeyChange,
+  onGenerateAgeKeyPair,
+  onDeriveAgePublicKey,
+  onUrlChange,
+  onAutoEnabledToggle,
+  onAutoIntervalChange,
+  onCopyUrl,
+  onCopyName,
+}: {
+  targetId: string
+  url: string
+  urlLocked: boolean
+  name: string
+  autoEnabled: boolean
+  autoInterval: string
+  ageKey: string
+  onAgeKeyChange: (next: string) => void
+  onGenerateAgeKeyPair: (
+    kind: string,
+  ) => Promise<{ publicKey: string; secretKey: string }>
+  onDeriveAgePublicKey: (secret: string) => Promise<string>
+  onUrlChange: (next: string) => void
+  onAutoEnabledToggle: () => void
+  onAutoIntervalChange: (next: string) => void
+  onCopyUrl: (url: string) => void
+  onCopyName: (name: string) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <TextField
+        label={t('ui.profiles.editInfo.subscriptionUrl')}
+        value={urlLocked ? '' : url}
+        disabled={urlLocked}
+        hint={urlLocked ? t('panel.shareLocked') : undefined}
+        onChange={onUrlChange}
+        placeholder={t('ui.profiles.editInfo.urlPlaceholder')}
+      />
+      <div className="edGrid">
+        <div className="edSwitchTile">
+          <SwitchRow
+            label={t('ui.profiles.editInfo.autoUpdate')}
+            checked={autoEnabled}
+            onChange={() => onAutoEnabledToggle()}
+          />
+        </div>
+        <TextField
+          label={t('ui.profiles.editInfo.intervalMinutes')}
+          value={autoInterval}
+          onChange={onAutoIntervalChange}
+          placeholder="360"
+        />
+      </div>
+      <AgeKeySection
+        key={targetId}
+        ageKey={ageKey}
+        onAgeKeyChange={onAgeKeyChange}
+        onGenerateAgeKeyPair={onGenerateAgeKeyPair}
+        onDeriveAgePublicKey={onDeriveAgePublicKey}
+        onCopyText={onCopyName}
+      />
+      <div className="edRowActions">
+        <Button
+          variant="outlined"
+          disabled={urlLocked || !url.trim()}
+          onClick={() => onCopyUrl(url.trim())}
+        >
+          {t('ui.profiles.editInfo.copyUrl')}
+        </Button>
+        <Button
+          variant="outlined"
+          disabled={!name.trim()}
+          onClick={() => onCopyName(name.trim())}
+        >
+          {t('ui.profiles.editInfo.copyName')}
+        </Button>
+      </div>
+    </>
   )
 }

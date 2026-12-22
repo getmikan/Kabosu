@@ -2,7 +2,8 @@
 
 Kabosu embeds [Citrus](https://github.com/getmikan/Citrus), pinned to the commit in
 [manifest.json](manifest.json), now a `dev` commit after `v1.0.0-beta.4`: the mihomo
-Alpha `90a5d27b` sync and the Naive inbound fix. A release can be pinned the same way,
+Alpha `90a5d27b` sync, the Naive inbound fix and the Desync options and probes the
+app's Desync needs (see below). A release can be pinned the same way,
 by its tag's commit on `main` (Citrus tags its betas there, and `dev` does not descend
 from them). Either way the version is `dev-` plus the commit prefix, never a tag name:
 it becomes the core's `constant.Version`, which the core sends in its own User-Agent
@@ -43,6 +44,13 @@ Windows/macOS versions supported by Citrus's separate patched-Go builds.
   explicit `use` list. Native group fields pass through the configuration pipeline.
 - Config checking, routing, DNS/fake-IP cache and provider management stay in the
   core. The app still handles subscriptions, operating-system integration and UI.
+- Desync ([docs/desync.md](../../docs/desync.md)) generates `type: desync` outbounds
+  with `dns-fallback`, `reject-quic` and `udp.stable-binding`, and calibrates them
+  through the controller: `GET /proxies/{name}/delay?…&detail=1`, the transfer test
+  `GET /proxies/{name}/transfer`, `POST /proxies/{candidate}/desync/udp-probe` and
+  `POST /proxies/{group}/desync/profile-probe`, plus per-peer UDP activity in the
+  proxy's details. Citrus `dev` has them from `90f5db0` (getmikan/Citrus#227); an
+  older pin ignores those options and answers the probes with 404.
 
 ## Compatibility
 

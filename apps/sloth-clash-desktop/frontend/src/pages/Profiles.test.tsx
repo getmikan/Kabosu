@@ -103,3 +103,43 @@ describe('ProfilesPage update status', () => {
     expect(html).toContain('&lt;img')
   })
 })
+
+describe('ProfilesPage: a Desync-only profile', () => {
+  const desyncOnly = {
+    id: 'd1',
+    name: 'Desync only',
+    type: 'local',
+    kind: 'desync-only',
+    lastUpdated: nowUnix() - 3 * 3600,
+  }
+  const renderWith = (activeProfileId: string) =>
+    renderToStaticMarkup(
+      <I18nextProvider i18n={i18n}>
+        <ProfilesPage
+          profiles={[desyncOnly]}
+          activeProfileId={activeProfileId}
+          refreshBusyId={null}
+          error={null}
+          onImport={noop}
+          onActivate={noop}
+          onRefresh={noop}
+          onContextMenu={noop}
+          onOpenDesync={noop}
+        />
+      </I18nextProvider>,
+    )
+
+  it('says it has no VPN and, when active, leads to the Desync settings', () => {
+    const html = renderWith('d1')
+    expect(html).toContain('No VPN · Desync on')
+    expect(html).toMatch(/aria-label="Desync settings"[^>]*>.*?Set up/)
+    // Its lastUpdated is when it was made or renamed, not an update.
+    expect(html).not.toContain('pfAgo')
+  })
+
+  it('offers no Desync settings while another profile is active', () => {
+    const html = renderWith('other')
+    expect(html).toContain('No VPN · Desync on')
+    expect(html).not.toContain('Set up')
+  })
+})

@@ -52,6 +52,10 @@ func (a *App) SetProfileScriptOverride(profileID string, script string) (AppStat
 			continue
 		}
 		found = true
+		if err := rejectDesyncOnlyValue(a.profiles[i], script); err != nil {
+			a.mu.Unlock()
+			return a.GetAppState(), err
+		}
 		if profileScriptLocked(a.profiles[i]) && strings.TrimSpace(script) != "" {
 			a.mu.Unlock()
 			return a.GetAppState(), errors.New("config scripts are locked by operator policy")
@@ -171,6 +175,9 @@ func (a *App) PreviewProfileScript(profileID string, script string) (ProfileScri
 	if profileScriptLocked(target) {
 		return ProfileScriptPreview{}, errors.New("config scripts are locked by operator policy")
 	}
+	if profileIsDesyncOnly(target) {
+		return ProfileScriptPreview{}, errDesyncOnlyProfileField
+	}
 	root, err := slothDataRoot()
 	if err != nil {
 		return ProfileScriptPreview{}, err
@@ -218,23 +225,26 @@ func (a *App) generatePreviewConfig(liveDir string, profile Profile, script stri
 	var res scriptResult
 	// tun.enable=false and no external controller: a preview is a document, not
 	// a session. The invariants that depend on those are asserted by the
-	// pipeline tests, not by eyeballing a preview.
-	if err := a.writeRuntimeConfigWithScript(
-		tmpDir,
-		profile.URL,
-		profile.AgeSecretKey,
-		profile.MergeTemplate,
-		profile.ProxyTemplate,
-		profile.RulesTemplate,
-		script,
-		0,
-		mixedPort,
-		secret,
-		"proxy",
-		false,
-		false,
-		&res,
-	); err != nil {
+	// pipeline tests, not by eyeballing a preview. The profile's Desync routes
+	// are in it, as in the config Connect writes.
+	if err := withDesyncGeneration(tmpDir, profileDesyncSettings(profile), func() error {
+		return a.writeRuntimeConfigWithScript(
+			tmpDir,
+			profile.URL,
+			profile.AgeSecretKey,
+			profile.MergeTemplate,
+			profile.ProxyTemplate,
+			profile.RulesTemplate,
+			script,
+			0,
+			mixedPort,
+			secret,
+			"proxy",
+			false,
+			false,
+			&res,
+		)
+	}); err != nil {
 		return "", res, err
 	}
 

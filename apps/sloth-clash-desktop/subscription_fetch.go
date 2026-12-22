@@ -159,6 +159,7 @@ func refreshSubscriptionBodyCache(ctx context.Context, dataDir, subURL, ageKey s
 	writeSubscriptionBodyCache(dataDir, body)
 	writeSubscriptionBodyMeta(dataDir, subscriptionBodyMetaOf(hdr, start))
 	persistBrandManifestFromHeaders(dataDir, subURL, hdr)
+	recordDesyncProviderHeaders(dataDir, subURL, hdr)
 	return nil
 }
 
@@ -438,6 +439,9 @@ func tryWriteMergedFullProfileWithScript(
 		fetchDur := time.Since(fetchStart)
 		if err == nil {
 			persistBrandManifestFromHeaders(dataDir, subURL, hdr)
+			// The operator's Desync policy (desync_provider.go). A change
+			// that turns Desync on or off regenerates the config once more.
+			recordDesyncProviderHeaders(dataDir, subURL, hdr)
 		}
 		if err == nil && len(bytes.TrimSpace(b)) == 0 {
 			err = errEmptySubscriptionBody

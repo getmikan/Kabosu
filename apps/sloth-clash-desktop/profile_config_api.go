@@ -249,22 +249,29 @@ func (a *App) ensureProfileConfigSnapshot(profileID string) error {
 	// Snapshot is generated on demand for the profile-edit UI; no live session
 	// yet, so the YAML carries tun.enable=false. Connect/SetTrafficMode will
 	// rewrite it with the correct intent before Mihomo sees it.
-	return a.writeRuntimeConfigWithScript(
-		dataDir,
-		target.URL,
-		target.AgeSecretKey,
-		target.MergeTemplate,
-		target.ProxyTemplate,
-		target.RulesTemplate,
-		target.ScriptOverride,
-		0,
-		7890,
-		secret,
-		traffic,
-		false,
-		false,
-		nil,
-	)
+	if profileIsDesyncOnly(target) {
+		return writeDesyncOnlyConfig(target, dataDir, 0, 7890, secret, traffic, false, false)
+	}
+	// The snapshot shows the profile's own Desync routes, as Connect would
+	// write them.
+	return withDesyncGeneration(dataDir, profileDesyncSettings(target), func() error {
+		return a.writeRuntimeConfigWithScript(
+			dataDir,
+			target.URL,
+			target.AgeSecretKey,
+			target.MergeTemplate,
+			target.ProxyTemplate,
+			target.RulesTemplate,
+			target.ScriptOverride,
+			0,
+			7890,
+			secret,
+			traffic,
+			false,
+			false,
+			nil,
+		)
+	})
 }
 
 // WriteProfileConfig replaces config.yaml for a profile (must be valid YAML mapping).
@@ -299,6 +306,11 @@ func (a *App) WriteProfileConfig(profileID string, content string) (AppState, er
 	}
 	if len(check) == 0 {
 		return a.GetAppState(), errors.New("config must be a non-empty YAML mapping")
+	}
+	// A Desync-only profile's config is always generated (SkipAutoConfig
+	// would pin a hand-edited one); refuse before touching the file.
+	if profileIsDesyncOnly(*target) {
+		return a.GetAppState(), errDesyncOnlyProfileField
 	}
 
 	p := a.GetProfilePaths(profileID).ConfigPath
@@ -471,8 +483,11 @@ func (a *App) reloadActiveProfileConfig() error {
 // must NOT be rejected by the "needs a subscription URL" guards — the runtime
 // pipeline (tryWriteMergedFullProfile → cache-first) builds their config from the
 // cached body / on-disk file, no network involved. (See architecture/core-lifecycle.md #1.)
+//
+// A Desync-only profile needs no URL either: its config is generated from the
+// Desync settings alone.
 func profileHasLocalConfig(p Profile) bool {
-	return strings.EqualFold(strings.TrimSpace(p.Type), "local") || p.SkipAutoConfig
+	return strings.EqualFold(strings.TrimSpace(p.Type), "local") || p.SkipAutoConfig || profileIsDesyncOnly(p)
 }
 
 // loadProfileSubscriptionBody returns the subscription body used to build the
@@ -480,6 +495,9 @@ func profileHasLocalConfig(p Profile) bool {
 // body cache for local profiles (Type "local", no URL), or a fresh network
 // fetch for URL-backed profiles. Keeps local profiles first-class in the editors.
 func (a *App) loadProfileSubscriptionBody(ctx context.Context, p Profile) ([]byte, error) {
+	if profileIsDesyncOnly(p) {
+		return nil, errDesyncOnlyProfileField
+	}
 	if strings.TrimSpace(p.URL) == "" {
 		if !profileHasLocalConfig(p) {
 			return nil, errors.New("profile has no subscription url")

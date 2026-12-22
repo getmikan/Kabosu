@@ -231,6 +231,11 @@ func finalizeRuntimeConfigPipelineWithScript(
 		*scriptOut = res
 	}
 	applyPanelRuntimePolicy(m, panel)
+	// Desync after the script: its generated routes are replaced as a whole on
+	// every pass, so a script cannot drop an enabled one or leave a stale one.
+	// Its rules go in front of the profile's; the app routes below go in front
+	// of them.
+	applyDesyncGeneration(m, dataDir)
 	// Last of the rule writers: the user's routes win over the subscription, the
 	// templates and the profile script.
 	setAppRoutingIssues(applyAppRoutingOverlay(m, currentDesktopPrefs().AppRouting, appRoutingSecrets, dataDir))

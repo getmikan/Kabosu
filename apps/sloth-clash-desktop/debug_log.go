@@ -38,6 +38,20 @@ func rotateDebugLogIfLargeLocked(path string) {
 
 func resolveDebugLogPath() string {
 	debugLogPathOnce.Do(func() {
+		if runningUnderGoTest() && os.Getenv("SLOTH_ALLOW_REAL_DATA_ROOT") != "1" {
+			// Under `go test` the log goes to the throwaway data root, as
+			// everything else does: not to the developer's config dir, and
+			// not to the config dir a test points at its TempDir, which a
+			// reload still running in the background would keep writing
+			// into while the test removes it.
+			if root, err := slothDataRoot(); err == nil {
+				dir := filepath.Join(root, "runtime", "logs")
+				if os.MkdirAll(dir, 0o755) == nil {
+					debugLogPath = filepath.Join(dir, "debug-cb9690.log")
+					return
+				}
+			}
+		}
 		base, err := os.UserConfigDir()
 		if err != nil || base == "" {
 			debugLogPath = "debug-cb9690.log"

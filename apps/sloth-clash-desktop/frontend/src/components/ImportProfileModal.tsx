@@ -1,10 +1,24 @@
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import '../styles/desync.css'
 import '../styles/profile-dialogs.css'
-import { Button, Dialog, Segmented, TextField } from '../ui/M3'
+import { Button, Checkbox, Dialog, Segmented, TextField } from '../ui/M3'
 
 export type ImportMode = 'url' | 'paste'
+
+/**
+ * "Connect Desync" for a subscription. It is the user's own choice: never
+ * pre-checked, since mixing Desync into a subscription can break it.
+ * `denied`: the provider forbids it (X-Desync: deny), found when the box was
+ * checked; `checking` while that is asked.
+ */
+export type ImportDesyncChoice = {
+  checked: boolean
+  denied: boolean
+  checking: boolean
+  onChange: (next: boolean) => void
+}
 
 const SCHEME_RE = /\b(?:vless|vmess|ss|trojan|hysteria2|hy2|tuic):\/\//gi
 
@@ -74,6 +88,8 @@ export function ImportProfileModal({
   onClose,
   onSubmit,
   hidePaste,
+  desync,
+  onStartDesyncOnly,
 }: {
   open: boolean
   title: string
@@ -92,6 +108,10 @@ export function ImportProfileModal({
   onPasteFromClipboard: () => void
   onClose: () => void
   onSubmit: () => void
+  /** Absent when this build cannot run Desync. URL mode only. */
+  desync?: ImportDesyncChoice
+  /** "No VPN subscription?": leave for the Desync-only onboarding. */
+  onStartDesyncOnly?: () => void
 }) {
   const { t } = useTranslation()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -204,6 +224,32 @@ export function ImportProfileModal({
         />
       )}
 
+      {effectiveMode === 'url' && desync ? (
+        <div className="dsImportChoice">
+          <label
+            className="dsImportCheck"
+            data-disabled={
+              busy || desync.denied || desync.checking || undefined
+            }
+          >
+            <Checkbox
+              checked={desync.checked && !desync.denied}
+              disabled={busy || desync.denied || desync.checking}
+              label={t('ui.profiles.importModal.desyncConnect')}
+              onChange={desync.onChange}
+            />
+            <span>{t('ui.profiles.importModal.desyncConnect')}</span>
+          </label>
+          <span className="dsMuted" role={desync.denied ? 'note' : undefined}>
+            {desync.denied
+              ? t('ui.profiles.importModal.desyncDenied')
+              : desync.checking
+                ? t('ui.profiles.importModal.desyncChecking')
+                : t('ui.profiles.importModal.desyncConnectHint')}
+          </span>
+        </div>
+      ) : null}
+
       <TextField
         value={name}
         onChange={onNameChange}
@@ -219,6 +265,21 @@ export function ImportProfileModal({
             : t('ui.profiles.importModal.namePlaceholderPaste')
         }
       />
+
+      {hidePaste || !onStartDesyncOnly ? null : (
+        <p className="dsAltLine">
+          <span>{t('ui.profiles.importModal.desyncAltQuestion')}</span>
+          <Button
+            variant="text"
+            size="extra-small"
+            icon="unlock"
+            disabled={busy}
+            onClick={onStartDesyncOnly}
+          >
+            {t('ui.profiles.importModal.desyncAltLink')}
+          </Button>
+        </p>
+      )}
     </Dialog>
   )
 }

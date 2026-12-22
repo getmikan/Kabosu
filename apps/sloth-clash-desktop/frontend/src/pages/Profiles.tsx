@@ -5,6 +5,7 @@ import { MaterialSymbol } from '../components/MaterialSymbol'
 import '../styles/profiles.css'
 import { Button, IconButton, Loading, Progress, Shape } from '../ui/M3'
 import { formatBytesSmart, formatProfileAgo } from '../utils/format'
+import { isDesyncOnlyProfile } from '../utils/profileKind'
 import {
   parseSubscriptionUsage,
   profileSubscriptionHost,
@@ -66,6 +67,7 @@ export function ProfilesPage({
   onActivate,
   onRefresh,
   onContextMenu,
+  onOpenDesync,
 }: {
   profiles: any[]
   activeProfileId: string
@@ -75,6 +77,8 @@ export function ProfilesPage({
   onActivate: (id: string) => void
   onRefresh: (id: string) => void
   onContextMenu: (target: ProfileMenuTarget) => void
+  /** Opens the Desync dialog (from the active Desync-only profile's card). */
+  onOpenDesync?: () => void
 }) {
   const { t, i18n } = useTranslation()
   return (
@@ -90,6 +94,9 @@ export function ProfilesPage({
           const active = activeProfileId === profile.id
           const refreshing = refreshBusyId === profile.id
           const isSub = profile.type === 'subscription'
+          // A Desync-only profile has no subscription and no servers: its
+          // card says so and leads to the Desync dialog.
+          const desyncOnly = isDesyncOnlyProfile(profile)
           const host = profileSubscriptionHost(profile.url || '')
           const updateError = String(profile.lastUpdateError ?? '').trim()
           const attemptAgo = formatProfileAgo(
@@ -123,9 +130,11 @@ export function ProfilesPage({
                   <span className="pfTitle">
                     <strong>{profile.name}</strong>
                     <span className="pfSubtitle">
-                      {isSub
-                        ? host || t('ui.common.subscription')
-                        : t('ui.common.local')}
+                      {desyncOnly
+                        ? t('ui.profiles.desyncOnly.desyncOn')
+                        : isSub
+                          ? host || t('ui.common.subscription')
+                          : t('ui.common.local')}
                     </span>
                   </span>
                 </button>
@@ -184,13 +193,29 @@ export function ProfilesPage({
                     {t('ui.profiles.activate')}
                   </Button>
                 )}
+                {desyncOnly && active && onOpenDesync ? (
+                  <Button
+                    variant="text"
+                    size="extra-small"
+                    icon="unlock"
+                    title={t('ui.profiles.desyncOnly.configureAria')}
+                    aria-label={t('ui.profiles.desyncOnly.configureAria')}
+                    onClick={onOpenDesync}
+                  >
+                    {t('ui.profiles.desyncOnly.configure')}
+                  </Button>
+                ) : null}
                 <span className="spacer" />
-                <span className="pfAgo">
-                  {formatProfileAgo(
-                    Number(profile.lastUpdated ?? 0),
-                    i18n.language,
-                  )}
-                </span>
+                {/* A Desync-only profile's lastUpdated is its creation or
+                    rename, not a content update: no "updated X ago". */}
+                {desyncOnly ? null : (
+                  <span className="pfAgo">
+                    {formatProfileAgo(
+                      Number(profile.lastUpdated ?? 0),
+                      i18n.language,
+                    )}
+                  </span>
+                )}
                 {isSub ? (
                   refreshing ? (
                     <Loading

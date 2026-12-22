@@ -1,5 +1,5 @@
 import { createInstance } from 'i18next'
-import type { ReactElement } from 'react'
+import type { ComponentProps, ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { I18nextProvider } from 'react-i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -219,6 +219,122 @@ describe('server sections on Home', () => {
     expect(home('Для игр')).toContain(button)
     expect(home('Быстрые')).not.toContain(button)
     expect(home('VPN')).not.toContain(button)
+  })
+})
+
+// A Desync-only profile as App gives it to Home: its hidden route groups are
+// the only groups, Rule mode only.
+const desyncGroups = [
+  {
+    name: 'KABOSU-DESYNC-YOUTUBE',
+    type: 'Selector',
+    proxies: ['KABOSU-DESYNC-YOUTUBE-s15f5cfcd23', 'PASS'],
+    selected: 'KABOSU-DESYNC-YOUTUBE-s15f5cfcd23',
+  },
+]
+
+function homeWith(over: Partial<ComponentProps<typeof HomePage>>) {
+  return render(
+    <HomePage
+      state={{ connection: { status: 'connected' }, mode: { current: 'rule' } }}
+      activeProfile={{
+        id: 'd1',
+        type: 'local',
+        kind: 'desync-only',
+        name: 'Desync only',
+      }}
+      service={null}
+      linkToast=""
+      error={null}
+      updateSnap={null}
+      homeUpdateTooltip=""
+      homeAlertTooltip=""
+      hasAnyProfile
+      displayMode="rule"
+      displayTraffic="proxy"
+      connectBusy={false}
+      connectVisual="connected"
+      connectionLabel="Protected"
+      showProtectedBadge
+      homeTrafficHealthSubtitle=""
+      nodePickerGroup={undefined}
+      proxyGroups={desyncGroups}
+      sections={null}
+      pickerGroupName=""
+      activeNode=""
+      activeNodeVisual={{ iso: '', text: '' }}
+      showBuiltinProxyGroups={false}
+      onOpenOperator={noop}
+      onOpenImport={noop}
+      onOpenSupport={noop}
+      onOpenUpdate={noop}
+      onOpenProfiles={noop}
+      onOpenProxies={noop}
+      onRefreshProfile={noop}
+      profileRefreshBusy={false}
+      onSetMode={noop}
+      onSwitchTraffic={noop}
+      onConnectClick={noop}
+      onDisconnectClick={noop}
+      onInstallService={noop}
+      onRefreshService={noop}
+      onSelectGroup={noop}
+      onSelectNode={noop}
+      desyncOnly
+      {...over}
+    />,
+  )
+}
+
+/** The routing modes Home offers, by their labels. */
+const modes = (html: string) => {
+  const group =
+    html
+      .split('aria-label="Routing mode"')[1]
+      ?.split('</m3e-button-group>')[0] ?? ''
+  return [...group.matchAll(/role="radio"[^>]*>([^<]*)<\/m3e-button>/g)].map(
+    (m) => m[1],
+  )
+}
+
+describe('Desync on Home', () => {
+  it('a Desync-only profile: no servers to pick, Rule mode only', () => {
+    const html = homeWith({})
+    expect(html).toContain('Desync only · no VPN')
+    expect(html).not.toContain('homePickerGroup')
+    expect(html).not.toContain('KABOSU-DESYNC')
+    expect(statusRow(html, 'Active node')).toBe('None · Desync routes only')
+    expect(statusRow(html, 'Pick group')).toBeUndefined()
+    expect(modes(html)).toEqual(['Rule'])
+    // A VPN profile keeps both.
+    expect(modes(home('VPN'))).toEqual(['Rule', 'Global'])
+  })
+
+  it('shows what Desync covers and opens it', () => {
+    const html = homeWith({
+      desyncSummary: {
+        services: [
+          { key: 'youtube', name: 'YouTube', tone: 'ok' },
+          { key: 'custom', name: 'My rules 2', tone: 'pending' },
+        ],
+        tooltip: 'YouTube: HTTPS available · automatic',
+      },
+      onOpenDesync: noop,
+    })
+    expect(html).toMatch(/class="[^"]*homeDesyncChip/)
+    expect(html).toMatch(/data-tone="ok" data-service="youtube"/)
+    expect(html).toContain('My rules 2')
+  })
+
+  it('with no profile yet: offers Desync without a subscription', () => {
+    const html = homeWith({
+      hasAnyProfile: false,
+      activeProfile: null,
+      desyncOnly: false,
+      onStartDesyncOnly: noop,
+    })
+    expect(html).toContain('No VPN subscription?')
+    expect(html).toContain('Unblock YouTube &amp; Discord without VPN')
   })
 })
 
