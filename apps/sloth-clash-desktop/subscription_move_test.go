@@ -77,10 +77,12 @@ func TestSubscriptionFallbackWorthy(t *testing.T) {
 	}
 }
 
-// moveTestServer is an https subscription: status 0 serves body with header.
+// moveTestServer is an https subscription: status 0 serves body with header;
+// parked serves the page of a parked domain in its place.
 type moveTestServer struct {
 	srv    *httptest.Server
 	status atomic.Int32
+	parked atomic.Bool
 	header atomic.Pointer[http.Header]
 	body   string
 }
@@ -90,6 +92,11 @@ func newMoveTestServer(t *testing.T, body string) *moveTestServer {
 	m := &moveTestServer{body: body}
 	m.header.Store(&http.Header{})
 	m.srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if m.parked.Load() {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte("\n  <!DOCTYPE html><html><body>This domain is for sale</body></html>"))
+			return
+		}
 		for k, v := range *m.header.Load() {
 			w.Header()[k] = v
 		}
@@ -213,6 +220,89 @@ func TestRefreshUsesSpareAddress(t *testing.T) {
 	}
 	if body := moveTestCache(t, id); !strings.Contains(body, "name: spare,") {
 		t.Fatalf("cache after the fallback: %q", body)
+	}
+}
+
+// A typo or a lapsed domain can answer 200 with a web page: no move there.
+func TestRefreshDoesNotMoveToWebPage(t *testing.T) {
+	oldSrv := newMoveTestServer(t, moveTestBody("old"))
+	newSrv := newMoveTestServer(t, moveTestBody("new"))
+	trustMoveTestServers(t, oldSrv, newSrv)
+	oldSrv.setHeader("X-Subscription-Url", newSrv.url())
+	newSrv.parked.Store(true)
+
+	const id = "profile-920005"
+	a := &App{profiles: []Profile{{ID: id, Name: "typo", Type: "subscription", URL: oldSrv.url()}}}
+	state, err := a.refreshProfileSubscription(id, false)
+	if err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+	if got := state.Profile.Profiles[0]; got.URL != oldSrv.url() || got.LastUpdateError != "" {
+		t.Fatalf("after a move to a web page: URL %q, error %q", got.URL, got.LastUpdateError)
+	}
+	if body := moveTestCache(t, id); !strings.Contains(body, "name: old,") {
+		t.Fatalf("cache after a move to a web page: %q", body)
+	}
+}
+
+// A parked domain answers with a web page: the refresh goes to the spare
+// address, and while that fails too the profile keeps it for the next one.
+func TestRefreshLeavesParkedDomainForSpare(t *testing.T) {
+	mainSrv := newMoveTestServer(t, moveTestBody("main"))
+	spareSrv := newMoveTestServer(t, moveTestBody("spare"))
+	trustMoveTestServers(t, mainSrv, spareSrv)
+	mainSrv.setHeader("X-Subscription-Fallback-Url", spareSrv.url())
+
+	const id = "profile-920004"
+	a := &App{profiles: []Profile{{ID: id, Name: "parked", Type: "subscription", URL: mainSrv.url()}}}
+	if _, err := a.refreshProfileSubscription(id, false); err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+
+	mainSrv.parked.Store(true)
+	spareSrv.status.Store(http.StatusBadGateway)
+	if _, err := a.refreshProfileSubscription(id, false); err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+	got := a.profiles[0]
+	if got.URL != mainSrv.url() || got.LastUpdateError == "" {
+		t.Fatalf("parked page with the spare down: URL %q, error %q", got.URL, got.LastUpdateError)
+	}
+	if got.Panel == nil || got.Panel.FallbackURL != spareSrv.url() {
+		t.Fatalf("the parked page made the profile forget its spare address: %+v", got.Panel)
+	}
+	if body := moveTestCache(t, id); !strings.Contains(body, "name: main,") {
+		t.Fatalf("the parked page replaced the last good body: %q", body)
+	}
+
+	spareSrv.status.Store(0)
+	state, err := a.refreshProfileSubscription(id, false)
+	if err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+	if got := state.Profile.Profiles[0]; got.URL != spareSrv.url() || got.LastUpdateError != "" {
+		t.Fatalf("after the fallback: URL %q, error %q", got.URL, got.LastUpdateError)
+	}
+	if body := moveTestCache(t, id); !strings.Contains(body, "name: spare,") {
+		t.Fatalf("cache after the fallback: %q", body)
+	}
+}
+
+func TestLooksLikeWebPage(t *testing.T) {
+	for body, want := range map[string]bool{
+		"<!DOCTYPE html><html>":         true,
+		"\xef\xbb\xbf\n <html lang=en>": true,
+		"<?xml version=\"1.0\"?>":       true,
+		"proxies:\n  - name: a":         false,
+		"dmxlc3M6Ly8=":                  false,
+		"vless://id@host:443":           false,
+		"{\"outbounds\": []}":           false,
+		"":                              false,
+		"   ":                           false,
+	} {
+		if got := looksLikeWebPage([]byte(body)); got != want {
+			t.Errorf("looksLikeWebPage(%q) = %v, want %v", body, got, want)
+		}
 	}
 }
 

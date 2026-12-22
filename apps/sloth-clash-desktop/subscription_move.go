@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"net/url"
 	"strings"
 
@@ -17,8 +18,8 @@ import (
 //     address and the next one tries again.
 //   - X-Subscription-Fallback-Url: a spare address, remembered from the last
 //     good answer. When the main address gives no answer (network, TLS, a
-//     server error), a refresh tries the spare one; if that works, it becomes
-//     the profile's URL.
+//     server error) or a web page (a parked domain), a refresh tries the spare
+//     one; if that works, it becomes the profile's URL.
 //
 // Both only from an https subscription (parseSubscriptionPanel reads no panel
 // headers over plain http) and only to an https address. The new address gets
@@ -55,6 +56,23 @@ func subscriptionFallbackWorthy(peek SubscriptionPeek) bool {
 		return false
 	}
 	return true
+}
+
+// subscriptionDown reports whether the main address's answer sends a refresh
+// to the spare one: a failure worth it (subscriptionFallbackWorthy), or a web
+// page in place of the subscription, which is what a parked domain answers.
+func subscriptionDown(peek SubscriptionPeek, err error) bool {
+	if err != nil {
+		return subscriptionFallbackWorthy(peek)
+	}
+	return peek.WebPage
+}
+
+// looksLikeWebPage reports whether a body starts as HTML does. No subscription
+// format opens with "<": YAML, JSON, base64 and share links never do.
+func looksLikeWebPage(head []byte) bool {
+	head = bytes.TrimLeft(bytes.TrimPrefix(head, []byte("\xef\xbb\xbf")), " \t\r\n")
+	return len(head) > 0 && head[0] == '<'
 }
 
 // subscriptionFallbackOf is the spare address the profile's last good answer

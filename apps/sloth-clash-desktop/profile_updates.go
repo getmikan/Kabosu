@@ -53,13 +53,13 @@ func (a *App) refreshProfileSubscription(profileID string, reconnectActive bool)
 	// movedTo is the address the profile moves to once this refresh has
 	// fetched from it, headers and body (subscription_move.go).
 	movedTo := ""
-	if peekErr != nil && subscriptionFallbackWorthy(peek) {
+	if subscriptionDown(peek, peekErr) {
 		if spare := subscriptionFallbackOf(target); spare != "" {
 			spareCtx, spareCancel := context.WithTimeout(context.Background(), 35*time.Second)
 			sparePeek, spareErr := peekSubscription(spareCtx, spare)
 			spareCancel()
 			fields := map[string]any{"profile": profileID, "host": hostFromSubscriptionURL(spare)}
-			if spareErr != nil {
+			if spareErr != nil || sparePeek.WebPage {
 				traceEvent("subscription.fallback", "fail", 0, fields)
 			} else {
 				traceEvent("subscription.fallback", "ok", 0, fields)
@@ -92,6 +92,9 @@ func (a *App) refreshProfileSubscription(profileID string, reconnectActive bool)
 		if moveTo := subscriptionMoveOf(peek, subURL); moveTo != "" {
 			moveCtx, moveCancel := context.WithTimeout(context.Background(), 75*time.Second)
 			movePeek, moveErr := peekSubscription(moveCtx, moveTo)
+			if moveErr == nil && movePeek.WebPage {
+				moveErr = errWebPageSubscriptionBody
+			}
 			if moveErr == nil {
 				moveErr = runSubscriptionFetchOnce(moveCtx, dataDir, moveTo, target.AgeSecretKey)
 			}
@@ -131,7 +134,9 @@ func (a *App) refreshProfileSubscription(profileID string, reconnectActive bool)
 			continue
 		}
 		found = true
-		if peekErr == nil {
+		// A web page is no answer of the subscription: the profile keeps what
+		// its last one said, the spare address among it.
+		if peekErr == nil && !peek.WebPage {
 			oldPanel := a.profiles[i].Panel
 			a.profiles[i].Panel = peek.Panel
 			if peek.Panel != nil && peek.Panel.UpdateIntervalMinutes > 0 && (a.profiles[i].AutoUpdateIntervalMinutes <= 0 || (oldPanel != nil && oldPanel.UpdateIntervalMinutes == a.profiles[i].AutoUpdateIntervalMinutes)) {
