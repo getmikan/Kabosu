@@ -1102,6 +1102,9 @@ export namespace main {
     brand?: BrandManifest
     mikan?: boolean
     mikanConn?: string
+    moveTo?: string
+    fallbackUrl?: string
+    autoConnect?: string
 
     static createFrom(source: any = {}) {
       return new SubscriptionPanel(source)
@@ -1123,6 +1126,9 @@ export namespace main {
       this.brand = this.convertValues(source['brand'], BrandManifest)
       this.mikan = source['mikan']
       this.mikanConn = source['mikanConn']
+      this.moveTo = source['moveTo']
+      this.fallbackUrl = source['fallbackUrl']
+      this.autoConnect = source['autoConnect']
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1648,6 +1654,7 @@ export namespace main {
     startMinimized?: boolean
     autoConnectOnStartup?: boolean
     closeToTray?: boolean
+    autoConnectChosen?: boolean
 
     static createFrom(source: any = {}) {
       return new UISettings(source)
@@ -1658,6 +1665,7 @@ export namespace main {
       this.startMinimized = source['startMinimized']
       this.autoConnectOnStartup = source['autoConnectOnStartup']
       this.closeToTray = source['closeToTray']
+      this.autoConnectChosen = source['autoConnectChosen']
     }
   }
   export class TraySettings {
@@ -1686,6 +1694,8 @@ export namespace main {
   }
   export class PrivacySettings {
     hwidEnabled?: boolean
+    onlineLookupsEnabled?: boolean
+    onlineLookupsInstaller?: boolean
     killSwitch?: boolean
     killSwitchAllowLan?: boolean
     reachReports?: boolean
@@ -1697,6 +1707,8 @@ export namespace main {
     constructor(source: any = {}) {
       if ('string' === typeof source) source = JSON.parse(source)
       this.hwidEnabled = source['hwidEnabled']
+      this.onlineLookupsEnabled = source['onlineLookupsEnabled']
+      this.onlineLookupsInstaller = source['onlineLookupsInstaller']
       this.killSwitch = source['killSwitch']
       this.killSwitchAllowLan = source['killSwitchAllowLan']
       this.reachReports = source['reachReports']

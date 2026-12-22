@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { useOnlineLookups } from '../hooks/useOnlineLookups'
 import '../styles/proxies.css'
 import { isoToFlagEmoji } from '../utils/proxyNames'
 
@@ -14,7 +15,9 @@ export function FlagMark({
 }) {
   const iso = String(iso2 ?? '').toUpperCase()
   const emoji = isoToFlagEmoji(iso)
-  const [imgVisible, setImgVisible] = useState(Boolean(iso))
+  // The image comes from flagcdn.com: only while online lookups are on.
+  const [imgFailed, setImgFailed] = useState(false)
+  const imgVisible = useOnlineLookups() === true && !imgFailed
   if (!iso) return null
   return (
     <>
@@ -27,7 +30,7 @@ export function FlagMark({
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
-          onError={() => setImgVisible(false)}
+          onError={() => setImgFailed(true)}
         />
       ) : null}
       {!imgVisible && emoji ? (

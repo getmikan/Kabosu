@@ -87,12 +87,23 @@ Run `pnpm run test:required` for the existing required checks and `pnpm run lint
 
 In-app updates are signed with a **Kabosu-owned minisign key** ([UPDATES.md](docs/UPDATES.md)). Verification is enforced: unsigned or differently signed Windows updates are refused. Optional SignPath, winget, AUR and Pages publishing require the fork's own configuration; this README does not imply those services are registered or live.
 
+## Code signing policy
+
+| <a href="https://signpath.org"><img src="https://avatars.githubusercontent.com/u/34448643?s=96" width="48" alt="SignPath" /></a> | Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). |
+| --- | --- |
+
+The Windows installers are signed from the first release after SignPath Foundation accepted Kabosu; that release's notes say so. Earlier releases are not signed.
+
+- Committers and reviewers: [Miroshka000](https://github.com/Miroshka000)
+- Approvers: [Miroshka000](https://github.com/Miroshka000)
+- [Full code signing policy](./docs/CODE_SIGNING.md) · [Privacy policy](./docs/PRIVACY.md)
+
 ## Contributing and security
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) for development and [SECURITY.md](SECURITY.md) for private vulnerability reporting. Report ordinary bugs in [Kabosu issues](https://github.com/getmikan/Kabosu/issues).
 
 ## Credits and license
 
-Kabosu builds on work by **Nemu-x and the Sloth Clash contributors**. Its earlier UI lineage includes [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev) and [Clash Verge](https://github.com/zzzgydi/clash-verge). Thanks also to [Mihomo](https://github.com/MetaCubeX/mihomo), [Wails](https://github.com/wailsapp/wails) and the Clash ecosystem.
+Kabosu builds on work by **Nemu-x and the Sloth Clash contributors**. Its earlier UI lineage includes [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev) and [Clash Verge](https://github.com/zzzgydi/clash-verge). Thanks also to [Mihomo](https://github.com/MetaCubeX/mihomo), [Wails](https://github.com/wailsapp/wails) and the Clash ecosystem. Windows code signing: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
 The original license and upstream history are preserved. Kabosu is distributed under [GPL-3.0-only](LICENSE).

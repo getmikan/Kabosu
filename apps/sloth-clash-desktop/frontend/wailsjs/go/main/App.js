@@ -474,6 +474,10 @@ export function SetMode(arg1) {
   return window['go']['main']['App']['SetMode'](arg1)
 }
 
+export function SetOnlineLookupsEnabled(arg1) {
+  return window['go']['main']['App']['SetOnlineLookupsEnabled'](arg1)
+}
+
 export function SetProfileAgeSecretKey(arg1, arg2) {
   return window['go']['main']['App']['SetProfileAgeSecretKey'](arg1, arg2)
 }

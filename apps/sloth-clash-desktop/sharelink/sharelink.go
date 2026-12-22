@@ -181,6 +181,13 @@ func parseVless(link string) (Proxy, error) {
 			p["reality-opts"] = ro
 		}
 	}
+	// Xray finalmask TCP "fragment" from the fm parameter. Citrus cuts the TLS
+	// ClientHello, so a proxy without TLS would fail to load with it.
+	if p["tls"] == true {
+		if fragmentOpts := fragmentOptsFromFinalMask(q.Get("fm")); fragmentOpts != nil {
+			p["fragment-opts"] = fragmentOpts
+		}
+	}
 	applyTransport(p, network, q)
 	return p, nil
 }

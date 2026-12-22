@@ -87,14 +87,16 @@ func (a *App) RefreshHomeInsight() (AppState, error) {
 		cancel()
 	}
 
-	if mixed > 0 {
+	// The lookups below reach third-party services; the user can turn them off,
+	// also while one is in flight.
+	if mixed > 0 && onlineLookupsEnabled() {
 		ctx, cancel := context.WithTimeout(context.Background(), 55*time.Second)
-		if ip, err := fetchExitIPViaMixed(ctx, mixed); err != nil {
+		if ip, err := lookupExitIP(ctx, mixed); err != nil {
 			ins.LastError = trimErr("Exit IP: " + err.Error())
-		} else {
+		} else if onlineLookupsEnabled() {
 			ins.ExitIP = ip
 			gctx, gcancel := context.WithTimeout(context.Background(), 12*time.Second)
-			if geo, err := geoForIP(gctx, ip); err == nil {
+			if geo, err := lookupGeo(gctx, ip); err == nil {
 				if geo.Label != "" {
 					ins.ExitLine = geo.Label
 				}
@@ -108,18 +110,18 @@ func (a *App) RefreshHomeInsight() (AppState, error) {
 	}
 
 	// In rule mode, resolve WAN IP (and geo flag) for comparison with tunnel exit on Home.
-	if mode == "rule" {
+	if mode == "rule" && onlineLookupsEnabled() {
 		ctx, cancel := context.WithTimeout(context.Background(), 14*time.Second)
-		if ip, err := fetchIPDirect(ctx); err != nil {
+		if ip, err := lookupDirectIP(ctx); err != nil {
 			ins.DirectError = err.Error()
 			ins.DirectIP = ""
 			ins.DirectFlagIso2 = ""
-		} else {
+		} else if onlineLookupsEnabled() {
 			ins.DirectIP = ip
 			ins.DirectError = ""
 			ins.DirectFlagIso2 = ""
 			gctx, gcancel := context.WithTimeout(context.Background(), 12*time.Second)
-			if geo, err := geoForIP(gctx, ip); err == nil && geo.ISO2 != "" {
+			if geo, err := lookupGeo(gctx, ip); err == nil && geo.ISO2 != "" {
 				ins.DirectFlagIso2 = geo.ISO2
 			}
 			gcancel()
@@ -132,6 +134,9 @@ func (a *App) RefreshHomeInsight() (AppState, error) {
 	}
 
 	a.mu.Lock()
+	if !onlineLookupsEnabled() {
+		ins.clearLookups()
+	}
 	a.state.Insight = ins
 	a.state.UpdatedAt = time.Now().Unix()
 	a.mu.Unlock()

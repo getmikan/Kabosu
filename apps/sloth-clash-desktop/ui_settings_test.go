@@ -104,3 +104,24 @@ func TestSetUISettingsPersistsAndMirrorsCloseToTray(t *testing.T) {
 		t.Fatal("closeToTray=true was not mirrored back")
 	}
 }
+
+// Auto-connect on startup counts as the user's choice once they set it, or
+// when it is on (its default is off, so only the user turned it on). Until
+// then the subscription's X-Auto-Connect may set its default.
+func TestUISettingsAutoConnectChosen(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		in   UISettings
+		want bool
+	}{
+		{"never set", UISettings{}, false},
+		{"off, not chosen", UISettings{AutoConnectOnStartup: boolPtr(false)}, false},
+		{"on counts as chosen", UISettings{AutoConnectOnStartup: boolPtr(true)}, true},
+		{"turned off by the user", UISettings{AutoConnectOnStartup: boolPtr(false), AutoConnectChosen: boolPtr(true)}, true},
+	} {
+		n := tc.in.normalized()
+		if n.AutoConnectChosen == nil || *n.AutoConnectChosen != tc.want {
+			t.Errorf("%s: AutoConnectChosen = %v, want %v", tc.name, n.AutoConnectChosen, tc.want)
+		}
+	}
+}

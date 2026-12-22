@@ -46,6 +46,9 @@ var (
 	errSubscriptionRedirectDowngrade = errors.New("subscription redirect must retain HTTPS")
 	// errEmptySubscriptionBody is a 2xx answer with nothing in it.
 	errEmptySubscriptionBody = errors.New("empty subscription body")
+	// errWebPageSubscriptionBody is a 2xx answer with a web page in place of
+	// the subscription (looksLikeWebPage): a parked or seized domain, say.
+	errWebPageSubscriptionBody = errors.New("the subscription address answered with a web page")
 )
 
 // checkSubscriptionRedirect is the CheckRedirect of every subscription client

@@ -47,6 +47,7 @@ import {
   SetExperimentalSettings,
   SetHwidEnabled,
   SetLaunchOnStartupPreference,
+  SetOnlineLookupsEnabled,
   SetTraySettings,
   SetUISettings,
   SetUiLanguage,
@@ -123,6 +124,7 @@ import { useUpdateState } from './hooks/queries/useUpdateState'
 import { useConnectivityChecks } from './hooks/useConnectivityChecks'
 import { useDialogFocus } from './hooks/useDialogFocus'
 import { useOfflineProxyGroups } from './hooks/useOfflineProxyGroups'
+import { OnlineLookupsContext } from './hooks/useOnlineLookups'
 import { useProxyDelay } from './hooks/useProxyDelay'
 import { useRuleToggles } from './hooks/useRuleToggles'
 import { useToasts } from './hooks/useToasts'
@@ -336,6 +338,9 @@ function App() {
   const [settings, setSettings] = useState<CompactSettings>(() =>
     loadCompactSettings(),
   )
+  // Whether the user has set Auto-connect on startup (prefs.json); until then
+  // the active subscription's X-Auto-Connect sets its default.
+  const [autoConnectChosen, setAutoConnectChosen] = useState(false)
   const [settingsBusy, setSettingsBusy] = useState(false)
   const [trayAvailable, setTrayAvailable] = useState(false)
   const [showBuiltinProxyGroups, setShowBuiltinProxyGroups] = useState(false)
@@ -359,6 +364,9 @@ function App() {
   // `true` here. Setting this to false omits the x-hwid header on subscription
   // import / refresh — other identity headers remain.
   const [hwidEnabled, setHwidEnabled] = useState<boolean>(true)
+  // Exit IP and flag lookups (ipify, ipwho.is, flagcdn); null until prefs.json
+  // is loaded, and nothing is requested before the saved choice is known.
+  const [onlineLookups, setOnlineLookups] = useState<boolean | null>(null)
   const [appUpdateEnabled, setAppUpdateEnabled] = useState<boolean>(true)
   // Experimental: Corporate VPN (OpenConnect) tab is opt-in, hidden by default.
   const [corpVpnEnabled, setCorpVpnEnabled] = useState<boolean>(false)
@@ -584,6 +592,8 @@ function App() {
         // toggle off.
         const rawHwid = prefs?.privacy?.hwidEnabled
         setHwidEnabled(rawHwid === false ? false : true)
+        // *bool as well: undefined/null → default on.
+        setOnlineLookups(prefs?.privacy?.onlineLookupsEnabled !== false)
         setTrayIconStyle(String((prefs as any)?.tray?.iconStyle ?? ''))
         // AppUpdate.autoCheckEnabled is *bool too: undefined/null → default on.
         const rawAppUpd = (prefs as any)?.appUpdate?.autoCheckEnabled
@@ -721,6 +731,23 @@ function App() {
     },
     [pushToast],
   )
+
+  // The operator moved a subscription (X-Subscription-Url or its spare
+  // address): the profile now uses the new address. Only the host is shown.
+  useEffect(() => {
+    const off = EventsOn('subscription:moved', (payload: unknown) => {
+      const p = payload as { name?: string; host?: string }
+      if (!p?.host) return
+      pushToast({
+        kind: 'info',
+        message: t('ui.toasts.subscriptionMoved', {
+          name: String(p.name ?? ''),
+          host: String(p.host),
+        }),
+      })
+    })
+    return () => off()
+  }, [pushToast])
 
   useEffect(() => {
     const off = EventsOn('app:install-config', (payload: unknown) => {
@@ -1227,6 +1254,9 @@ function App() {
       autoConnectOnStartup: ui.autoConnectOnStartup === true,
       closeToTray: ui.closeToTray !== false,
     }))
+    setAutoConnectChosen(
+      ui.autoConnectChosen === true || ui.autoConnectOnStartup === true,
+    )
   }
 
   // Toggle one of the backend-owned startup/window prefs: optimistic flip,
@@ -1238,17 +1268,23 @@ function App() {
     value: boolean,
   ) => {
     const prevValue = settings[key]
+    const prevChosen = autoConnectChosen
+    // Flipping Auto-connect makes it the user's choice, over the provider's.
+    const chosen = prevChosen || key === 'autoConnectOnStartup'
     setSetting(key, value)
+    setAutoConnectChosen(chosen)
     const next = {
       startMinimized: settings.startMinimized,
       autoConnectOnStartup: settings.autoConnectOnStartup,
       closeToTray: settings.closeToTray,
+      autoConnectChosen: chosen,
       [key]: value,
     }
     void SetUISettings(new main.UISettings(next))
       .then((prefs) => applyUiPrefs((prefs as any)?.ui))
       .catch((e) => {
         setSetting(key, prevValue)
+        setAutoConnectChosen(prevChosen)
         pushToast({ kind: 'error', message: String(e) })
       })
   }
@@ -1458,6 +1494,7 @@ function App() {
       setCustomAccent(null)
       setLang('en')
       setSettings(DEFAULT_SETTINGS)
+      setAutoConnectChosen(false)
       // Backend-owned toggles reset too, otherwise the next launch would
       // restore them from prefs.json over the defaults shown here.
       try {
@@ -1508,6 +1545,17 @@ function App() {
     const id = state?.profile?.activeProfileId
     return state?.profile?.profiles?.find((p: any) => p.id === id)
   }, [state])
+
+  // X-Auto-Connect of the active subscription (boot, open, both or none) sets
+  // the default of Auto-connect on startup until the user flips the switch.
+  // Kabosu has one switch for starting with the system and opening by hand,
+  // so any of them turns it on.
+  const providerAutoConnect = String(activeProfile?.panel?.autoConnect ?? '')
+  const autoConnectFromProvider =
+    !autoConnectChosen && providerAutoConnect !== ''
+  const autoConnectOnStartup = autoConnectFromProvider
+    ? providerAutoConnect !== 'none'
+    : settings.autoConnectOnStartup === true
 
   // The Account screen of a mikan panel's subscription (mikan #303): its item
   // shows only while the panel answers the app endpoints. The revision moves
@@ -2079,8 +2127,7 @@ function App() {
   // the freshest closure) for all the usual guards + error toasts.
   const connectActionRef = useRef(connectAction)
   connectActionRef.current = connectAction
-  const canAutoConnect =
-    settings.autoConnectOnStartup === true && hasActiveProfile
+  const canAutoConnect = autoConnectOnStartup && hasActiveProfile
   useEffect(() => {
     if (!canAutoConnect) return
     let cancelled = false
@@ -2228,7 +2275,8 @@ function App() {
     return t('ui.import.defaultBlurb')
   }
 
-  return (
+  // Flag images and the exit IP rows read the online lookups switch from here.
+  const view = (
     <MotionConfig
       reducedMotion="user"
       transition={{ type: 'spring', stiffness: 360, damping: 30 }}
@@ -2756,7 +2804,23 @@ function App() {
                       accent={customAccent}
                       onSetAccent={setCustomAccent}
                       lang={lang}
-                      settings={settings}
+                      settings={{ ...settings, autoConnectOnStartup }}
+                      autoConnectFromProvider={autoConnectFromProvider}
+                      onlineLookups={onlineLookups}
+                      onToggleOnlineLookups={(next) => {
+                        const prev = onlineLookups
+                        setOnlineLookups(next)
+                        void SetOnlineLookupsEnabled(next)
+                          .then((prefs) =>
+                            setOnlineLookups(
+                              prefs?.privacy?.onlineLookupsEnabled !== false,
+                            ),
+                          )
+                          .catch((e) => {
+                            setOnlineLookups(prev)
+                            pushToast({ kind: 'error', message: String(e) })
+                          })
+                      }}
                       settingsBusy={settingsBusy}
                       trayAvailable={trayAvailable}
                       trayIconStyle={trayIconStyle}
@@ -3171,6 +3235,9 @@ function App() {
         <ToastHub toasts={toasts} onDismiss={dismissToast} />
       </div>
     </MotionConfig>
+  )
+  return (
+    <OnlineLookupsContext value={onlineLookups}>{view}</OnlineLookupsContext>
   )
 }
 
