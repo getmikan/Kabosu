@@ -27,6 +27,8 @@ VIAddVersionKey "FileDescription" "${INFO_PRODUCTNAME} Installer"
 VIAddVersionKey "ProductVersion"  "${INFO_PRODUCTVERSION}"
 VIAddVersionKey "FileVersion"     "${INFO_PRODUCTVERSION}"
 VIAddVersionKey "LegalCopyright"  "${INFO_COPYRIGHT}"
+# Must equal the SignPath project name, "Kabosu" (signing metadata rule,
+# docs/CODE_SIGNING.md). INFO_PRODUCTNAME is wails.json info.productName.
 VIAddVersionKey "ProductName"     "${INFO_PRODUCTNAME}"
 
 ManifestDPIAware true
