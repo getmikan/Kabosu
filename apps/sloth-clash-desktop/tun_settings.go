@@ -110,10 +110,17 @@ func (c ConnectionSettings) FixedMixedPort() (int, bool) {
 
 // DesktopPrefs holds app-level preferences persisted to prefs.json alongside profiles.json.
 type DesktopPrefs struct {
-	TUN          TunSettings          `json:"tun"`
-	Traffic      TrafficSettings      `json:"traffic"`
-	Connection   ConnectionSettings   `json:"connection"`
-	Reality      RealitySettings      `json:"reality"`
+	TUN        TunSettings        `json:"tun"`
+	Traffic    TrafficSettings    `json:"traffic"`
+	Connection ConnectionSettings `json:"connection"`
+	Reality    RealitySettings    `json:"reality"`
+	// Desync is the active profile's effective Desync settings, an
+	// in-memory copy (desync_profile.go): settings are stored per profile,
+	// not in prefs.json.
+	Desync DesyncSettings `json:"-"`
+	// DesyncCache is the automatic calibration's memory: the strategy that
+	// worked per network and route (desync_candidates.go).
+	DesyncCache  []DesyncNetworkCache `json:"desyncCache,omitempty"`
 	Privacy      PrivacySettings      `json:"privacy"`
 	AppUpdate    AppUpdateSettings    `json:"appUpdate"`
 	Experimental ExperimentalSettings `json:"experimental"`
@@ -261,12 +268,15 @@ func loadDesktopPrefs() {
 	if err != nil || len(b) == 0 {
 		return
 	}
-	var disk DesktopPrefs
+	var disk desktopPrefsFile
 	if err := json.Unmarshal(b, &disk); err != nil {
 		return
 	}
 	prefsMu.Lock()
-	prefsCurrent = disk
+	desync := prefsCurrent.Desync // the active profile's, if loaded first
+	prefsCurrent = disk.DesktopPrefs
+	prefsCurrent.Desync = desync
+	prefsDesyncReportKey.Store(disk.DesyncReportKey)
 	prefsMu.Unlock()
 }
 
@@ -282,7 +292,7 @@ func saveDesktopPrefsLocked(prefs DesktopPrefs) error {
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return err
 	}
-	b, err := json.MarshalIndent(prefs, "", "  ")
+	b, err := json.MarshalIndent(desktopPrefsFile{DesktopPrefs: prefs, DesyncReportKey: storedDesyncReportKey()}, "", "  ")
 	if err != nil {
 		return err
 	}

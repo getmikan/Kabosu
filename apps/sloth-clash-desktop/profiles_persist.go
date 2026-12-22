@@ -15,6 +15,9 @@ type profilesPersisted struct {
 	Traffic           string    `json:"traffic,omitempty"`
 	Mode              string    `json:"mode,omitempty"`
 	LastNonDirectMode string    `json:"lastNonDirectMode,omitempty"`
+	// ModeBeforeDesyncOnly is the mode a Desync-only profile overrode with
+	// Rule (profile_desync_only.go), restored when the user leaves it.
+	ModeBeforeDesyncOnly string `json:"modeBeforeDesyncOnly,omitempty"`
 }
 
 func profilesStorePath() (string, error) {
@@ -40,7 +43,14 @@ func (a *App) loadProfilesFromDisk() {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	// After the active profile is known: its Desync settings become the
+	// live ones.
+	defer a.syncActiveDesyncLocked()
 	if len(disk.Profiles) > 0 {
+		// A hand-edited Desync-only profile loses what it cannot carry.
+		for i := range disk.Profiles {
+			sanitizeDesyncOnlyProfile(&disk.Profiles[i])
+		}
 		a.profiles = disk.Profiles
 		a.state.Profile.Profiles = disk.Profiles
 	}
@@ -64,6 +74,11 @@ func (a *App) loadProfilesFromDisk() {
 	if a.state.Mode.Current == "direct" && strings.TrimSpace(a.state.Mode.LastNonDirectMode) == "" {
 		a.state.Mode.LastNonDirectMode = "rule"
 	}
+	switch m := strings.ToLower(strings.TrimSpace(disk.ModeBeforeDesyncOnly)); m {
+	case "global", "direct":
+		a.modeBeforeDesyncOnly = m
+	}
+	a.enforceDesyncOnlyModeLocked()
 	// Hydrate the active profile's sticky pick into ProxyState so the
 	// UI and the auto-select routine can read it synchronously on next
 	// connect — no waiting for /proxies, no heuristics. This is what
@@ -98,6 +113,9 @@ func (a *App) persistProfilesLocked() error {
 		Traffic:           a.state.Traffic,
 		Mode:              a.state.Mode.Current,
 		LastNonDirectMode: a.state.Mode.LastNonDirectMode,
+		// Kept while a Desync-only profile is active, so the next session
+		// restores the right mode too.
+		ModeBeforeDesyncOnly: a.modeBeforeDesyncOnly,
 	}
 	b, err := json.MarshalIndent(disk, "", "  ")
 	if err != nil {

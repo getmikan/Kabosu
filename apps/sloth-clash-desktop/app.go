@@ -99,6 +99,12 @@ type App struct {
 	// changes and reach reports (mikan_watch.go).
 	mikanAccounts mikanAccountCache
 	mikanWatch    mikanWatcher
+
+	// modeBeforeDesyncOnly is the mode a Desync-only profile overrode with
+	// Rule (profile_desync_only.go); persisted with profiles.json.
+	modeBeforeDesyncOnly string
+	// desyncCtl is the automatic Desync calibration (desync_auto.go).
+	desyncCtl desyncController
 }
 
 // NewApp creates a new App application struct
@@ -150,6 +156,8 @@ func (a *App) startup(ctx context.Context) {
 	// The generation pipeline reports its own subscription body fetches here
 	// (profile update status, profile_update_status.go).
 	bodyFetchRecorder.Store(a)
+	// ... and the operator's Desync policy of every fetch (desync_provider.go).
+	desyncProviderRecorder.Store(a)
 	// Reclaim runtime dirs of profiles deleted in earlier sessions (audit R3).
 	a.pruneOrphanRuntimeDirs()
 	a.refreshServiceStatus()
@@ -160,6 +168,7 @@ func (a *App) startup(ctx context.Context) {
 	go a.runGuardedLoop(ctx, "update-check", a.updateCheckLoop)
 	go a.runGuardedLoop(ctx, "supervisor", a.runRuntimeSupervisorLoop)
 	go a.runGuardedLoop(ctx, "mikan", a.runMikanLoop)
+	go a.runGuardedLoop(ctx, "desync-auto", a.runDesyncAutoLoop)
 	a.emitAppStateChanged()
 	// Warm the core in the background for the active profile (cold start with
 	// tun.enable: false) so the first Connect only has to push a single
@@ -741,6 +750,10 @@ func (a *App) SetMode(mode string) (AppState, error) {
 		a.mu.Unlock()
 		return a.GetAppState(), errors.New("operator policy requires rule mode")
 	}
+	if mode != "rule" && a.activeProfileIsDesyncOnlyLocked() {
+		a.mu.Unlock()
+		return a.GetAppState(), errDesyncOnlyMode
+	}
 	connected := a.state.Connection.Status == "connected"
 	listen := a.effectiveCoreEndpointLocked()
 	secret := a.coreSecret
@@ -903,6 +916,17 @@ func (a *App) ListProfiles() []Profile {
 }
 
 func (a *App) ImportProfileFromURL(name string, rawURL string) (AppState, error) {
+	return a.ImportProfileFromURLWithDesync(name, rawURL, false)
+}
+
+// ImportProfileFromURLWithDesync adds a subscription profile; connectDesync
+// is the user's "Connect Desync" choice in the add dialog (never a default):
+// the profile then starts with Desync on (desyncImportSelectionLocked). An
+// operator that turns Desync on (X-Desync: on) starts it on as well, until the
+// user turns it off. An operator that denies Desync (X-Desync: deny) wins over
+// both, as does a core or platform that cannot run the selection; the profile
+// is then added with Desync off.
+func (a *App) ImportProfileFromURLWithDesync(name string, rawURL string, connectDesync bool) (AppState, error) {
 	rawURL = strings.TrimSpace(rawURL)
 	if rawURL == "" {
 		return a.GetAppState(), errors.New("subscription url is required")
@@ -948,12 +972,19 @@ func (a *App) ImportProfileFromURL(name string, rawURL string) (AppState, error)
 		LastUpdated:               time.Now().Unix(),
 		AutoUpdateEnabled:         true,
 		AutoUpdateIntervalMinutes: panelUpdateInterval(peek.Panel),
+		DesyncProviderMode:        peek.DesyncProviderMode,
+	}
+	if connectDesync && p.DesyncProviderMode != desyncProviderDeny {
+		if s, ok := desyncImportRunnable(a.desyncImportSelectionLocked()); ok {
+			p.Desync = &s
+		}
 	}
 	a.profiles = append(a.profiles, p)
 	a.state.Profile.Profiles = a.profiles
 	if a.state.Profile.ActiveProfileID == "" {
 		a.state.Profile.ActiveProfileID = p.ID
 	}
+	a.syncActiveDesyncLocked()
 	a.state.UpdatedAt = time.Now().Unix()
 	if err := a.persistProfilesLocked(); err != nil {
 		return a.state, err
@@ -1017,6 +1048,7 @@ func (a *App) ImportProfileFromText(name string, content string) (AppState, erro
 	if a.state.Profile.ActiveProfileID == "" {
 		a.state.Profile.ActiveProfileID = p.ID
 	}
+	a.syncActiveDesyncLocked()
 	// Surface partial imports instead of silently dropping nodes: a V2Ray list
 	// with unsupported schemes / malformed links keeps the good nodes and tells
 	// the user how many were skipped. (Frontend can render this as a toast.)
@@ -1052,7 +1084,12 @@ func (a *App) ActivateProfile(profileID string) (AppState, error) {
 	}
 	connected := a.state.Connection.Status == "connected"
 	profileChanged := a.state.Profile.ActiveProfileID != profileID
+	wasDesyncOnly := a.activeProfileIsDesyncOnlyLocked()
 	a.state.Profile.ActiveProfileID = profileID
+	// A Desync-only profile runs in Rule mode only; leaving one brings back
+	// the user's own mode choice.
+	a.enforceDesyncOnlyModeLocked()
+	a.restoreModeAfterDesyncOnlyLocked(wasDesyncOnly)
 	if i := a.activeProfileIndexLocked(); i >= 0 && profileGlobalLocked(a.profiles[i]) {
 		a.state.Mode.Current = "rule"
 		a.state.Mode.LastNonDirectMode = "rule"
@@ -1068,6 +1105,8 @@ func (a *App) ActivateProfile(profileID string) (AppState, error) {
 		a.state.Proxy.Groups = []ProxyGroup{}
 		a.state.Proxy.LastGoodGroup = a.activeProfileLastGoodGroupLocked()
 	}
+	// The new profile's Desync settings drive the reconnect below.
+	a.syncActiveDesyncLocked()
 	a.state.UpdatedAt = time.Now().Unix()
 	if err := a.persistProfilesLocked(); err != nil {
 		a.mu.Unlock()
@@ -1101,6 +1140,7 @@ func (a *App) DeleteProfile(profileID string) (AppState, error) {
 	}
 
 	wasActive := a.state.Profile.ActiveProfileID == profileID
+	wasDesyncOnly := a.activeProfileIsDesyncOnlyLocked()
 	a.profiles = append(a.profiles[:idx], a.profiles[idx+1:]...)
 	a.state.Profile.Profiles = a.profiles
 	if wasActive {
@@ -1116,10 +1156,13 @@ func (a *App) DeleteProfile(profileID string) (AppState, error) {
 		a.state.Proxy.ActiveGroup = ""
 		a.state.Proxy.Groups = []ProxyGroup{}
 		a.state.Proxy.LastGoodGroup = a.activeProfileLastGoodGroupLocked()
+		a.enforceDesyncOnlyModeLocked()
+		a.restoreModeAfterDesyncOnlyLocked(wasDesyncOnly)
 	}
 	a.state.UpdatedAt = time.Now().Unix()
 	connected := a.state.Connection.Status == "connected"
 	nextActiveID := strings.TrimSpace(a.state.Profile.ActiveProfileID)
+	a.syncActiveDesyncLocked()
 	if err := a.persistProfilesLocked(); err != nil {
 		a.mu.Unlock()
 		return a.GetAppState(), err
@@ -1162,6 +1205,9 @@ func (a *App) UpdateProfileInfo(profileID string, displayName string, subscripti
 			continue
 		}
 		found = true
+		if err := rejectDesyncOnlyValue(a.profiles[i], subscriptionURL); err != nil {
+			return a.state, err
+		}
 		if panel := profilePanel(a.profiles[i]); panel != nil && panel.ShareLinksLocked && subscriptionURL != "" && subscriptionURL != a.profiles[i].URL {
 			return a.state, errors.New("subscription URL is locked by operator policy")
 		}
@@ -1178,6 +1224,9 @@ func (a *App) UpdateProfileInfo(profileID string, displayName string, subscripti
 				a.profiles[i].SubscriptionInfo = ""
 				a.profiles[i].SubscriptionSupportURL = ""
 				a.profiles[i].SubscriptionAnnouncement = ""
+				// The new source's operator sets its own Desync policy
+				// with its first response.
+				a.profiles[i].DesyncProviderMode = ""
 			}
 			a.profiles[i].URL = norm
 		}
@@ -1252,6 +1301,9 @@ func (a *App) SetProfileAgeSecretKey(profileID string, secretKey string) (AppSta
 			continue
 		}
 		found = true
+		if err := rejectDesyncOnlyValue(a.profiles[i], secretKey); err != nil {
+			return a.state, err
+		}
 		if secretKey != a.profiles[i].AgeSecretKey {
 			resetProfileUpdateStatusLocked(&a.profiles[i])
 		}
@@ -1285,6 +1337,10 @@ func (a *App) SetProfileMergeTemplate(profileID string, template string) (AppSta
 			continue
 		}
 		found = true
+		if err := rejectDesyncOnlyValue(a.profiles[i], template); err != nil {
+			a.mu.Unlock()
+			return a.GetAppState(), err
+		}
 		a.profiles[i].MergeTemplate = template
 		a.profiles[i].SkipAutoConfig = false
 		a.profiles[i].LastUpdated = time.Now().Unix()
@@ -1325,6 +1381,10 @@ func (a *App) SetProfileProxyTemplate(profileID string, template string) (AppSta
 			continue
 		}
 		found = true
+		if err := rejectDesyncOnlyValue(a.profiles[i], template); err != nil {
+			a.mu.Unlock()
+			return a.GetAppState(), err
+		}
 		a.profiles[i].ProxyTemplate = template
 		a.profiles[i].SkipAutoConfig = false
 		a.profiles[i].LastUpdated = time.Now().Unix()
@@ -1364,6 +1424,10 @@ func (a *App) SetProfileRulesTemplate(profileID string, template string) (AppSta
 			continue
 		}
 		found = true
+		if err := rejectDesyncOnlyValue(a.profiles[i], template); err != nil {
+			a.mu.Unlock()
+			return a.GetAppState(), err
+		}
 		a.profiles[i].RulesTemplate = template
 		a.profiles[i].SkipAutoConfig = false
 		a.profiles[i].LastUpdated = time.Now().Unix()

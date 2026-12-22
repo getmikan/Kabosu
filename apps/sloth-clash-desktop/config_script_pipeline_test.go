@@ -288,7 +288,8 @@ rules:
 
 // The structural guarantee behind the requirement above: only the user's own
 // editing action writes the field. If a future change starts assigning it from
-// the subscription/import path, this fails loudly.
+// the subscription/import path, this fails loudly. Clearing it (a Desync-only
+// profile carries no script) puts no code anywhere and is allowed.
 func TestOnlyTheEditorWritesScriptOverride(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {
@@ -309,7 +310,7 @@ func TestOnlyTheEditorWritesScriptOverride(t *testing.T) {
 			if !strings.Contains(trimmed, ".ScriptOverride =") && !strings.Contains(trimmed, ".ScriptOverride=") {
 				continue
 			}
-			if allowed[name] {
+			if allowed[name] || strings.HasSuffix(trimmed, `.ScriptOverride = ""`) {
 				continue
 			}
 			t.Errorf("%s:%d assigns ScriptOverride outside the editor path (%q) — a script must only ever come from the user", name, i+1, trimmed)

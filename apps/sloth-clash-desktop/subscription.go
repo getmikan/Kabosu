@@ -29,6 +29,10 @@ type SubscriptionPeek struct {
 	SubscriptionInfo         string             `json:"subscriptionInfo,omitempty"` // decoded userinfo JSON when present
 	SubscriptionSupportURL   string             `json:"subscriptionSupportUrl,omitempty"`
 	SubscriptionAnnouncement string             `json:"subscriptionAnnouncement,omitempty"`
+	// DesyncProviderMode is the operator's Desync policy (X-Desync: "allow",
+	// "on" or "deny"; or "off" from X-Desync-Desktop-Mode; "" = none, see
+	// desync_provider.go): the add dialog hides "Connect Desync" under deny.
+	DesyncProviderMode string `json:"desyncProviderMode,omitempty"`
 }
 
 // HTTP header names that some providers use for support / docs links (first non-empty wins).
@@ -260,6 +264,7 @@ func fetchSubscriptionPeekHeaders(ctx context.Context, norm, userAgent string) (
 	if ann := normalizeSubscriptionAnnouncementFromHeader(headerFirstNonEmpty(resp.Header, subscriptionAnnounceHeaderKeys)); ann != "" {
 		out.SubscriptionAnnouncement = ann
 	}
+	out.DesyncProviderMode = parseDesyncProviderMode(norm, func(k string) string { return headerGet(resp.Header, k) })
 
 	return out, nil
 }

@@ -776,6 +776,25 @@ func (a *App) writeRuntimeConfigWithScript(dataDir string, subURL string, ageKey
 // written YAML — match the user's current intent (connected && traffic=="tun") so
 // that PUT /configs?force=true on subsequent reloads does not thrash the adapter.
 func writeRuntimeConfigIfNeeded(a *App, binPath string, dataDir string, profile Profile, ctrlPort, mixedPort int, secret string, traffic string, withEC bool, enableTun bool) error {
+	if profileIsDesyncOnly(profile) {
+		// No subscription, no templates, no script, no hand-edited file:
+		// the Desync routes in front of MATCH,DIRECT (profile_desync_only.go).
+		_ = a.ensureGeoInDataDir(dataDir)
+		if err := writeDesyncOnlyConfig(profile, dataDir, ctrlPort, mixedPort, secret, traffic, withEC, enableTun); err != nil {
+			return err
+		}
+		return runConfigPreflight(binPath, dataDir)
+	}
+	// Every generation below writes this profile's Desync routes
+	// (desync_overlay.go).
+	return withDesyncGeneration(dataDir, profileDesyncSettings(profile), func() error {
+		return writeProfileRuntimeConfig(a, binPath, dataDir, profile, ctrlPort, mixedPort, secret, traffic, withEC, enableTun)
+	})
+}
+
+// writeProfileRuntimeConfig is writeRuntimeConfigIfNeeded for a profile with
+// a subscription or a local config.
+func writeProfileRuntimeConfig(a *App, binPath string, dataDir string, profile Profile, ctrlPort, mixedPort int, secret string, traffic string, withEC bool, enableTun bool) error {
 	// Geo files must exist before the pipeline runs — overlayBundledGeoData
 	// only points YAML at <dataDir>/geo/*.dat if those files are physically
 	// present. Without this, an applyRuntimeConfig call that bypasses
