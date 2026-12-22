@@ -9,6 +9,7 @@ import '../styles/proxies.css'
 import { Button, Loading, Segmented, Select, Shape, TextField } from '../ui/M3'
 import {
   filterProxyNodesForDisplay,
+  isInternalDesyncName,
   isUnsafeGroupName,
   nodeDisplayName,
   nodeFeatureTags,
@@ -164,6 +165,7 @@ export function ProxiesPage({
   onSetMode,
   onSelectNode,
   onPingAll,
+  desyncOnly = false,
 }: {
   // Required, even when undefined: App rendered the page without them for a
   // release, and the server groups' filter and labels went missing unnoticed.
@@ -189,6 +191,8 @@ export function ProxiesPage({
   onSelectGroup: (name: string) => void
   onSelectNode: (group: string, node: string) => void
   onPingAll: (group: string, nodes: string[]) => void
+  /** The active profile is Desync-only: it has no servers to pick. */
+  desyncOnly?: boolean
 }) {
   const { t } = useTranslation()
   // Releases before the layout was kept per profile kept one pick for every
@@ -206,6 +210,8 @@ export function ProxiesPage({
   const ordered = orderBySections(sections, groups, groupNameOf)
   const baseVisibleGroups = ordered.filter((g: any) => {
     const name = groupNameOf(g)
+    // Desync's own route groups: calibration picks their member.
+    if (isInternalDesyncName(name)) return false
     if (!showBuiltin) {
       if (isUnsafeGroupName(name)) return false
       if (displayMode === 'rule' && name.toUpperCase() === 'GLOBAL')
@@ -219,6 +225,22 @@ export function ProxiesPage({
   const visibleGroups = showHidden
     ? baseVisibleGroups
     : baseVisibleGroups.filter((g: any) => g?.hidden !== true)
+
+  if (desyncOnly) {
+    // Nothing to pick or test: the only groups are Desync's hidden routes,
+    // and the mode is Rule only.
+    return (
+      <div className="page pxPage">
+        <h2 className="srOnly">{t('ui.proxies.title')}</h2>
+        <p className="muted">{t('ui.proxies.desyncOnlyEmpty')}</p>
+        {error ? (
+          <div className="inlineError" role="alert">
+            <p>{friendlyErrorMessage(error)}</p>
+          </div>
+        ) : null}
+      </div>
+    )
+  }
 
   return (
     <div className="page pxPage">

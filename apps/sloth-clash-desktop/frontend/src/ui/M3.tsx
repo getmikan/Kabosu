@@ -256,10 +256,17 @@ export function Switch({
   label?: string
   id?: string
 }) {
-  const ref = useRef<HTMLElement>(null)
+  const ref = useRef<HTMLElement & { checked: boolean }>(null)
   useElementEvent(ref, 'change', (e) =>
     onChange(Boolean((e.target as HTMLInputElement).checked)),
   )
+  // The element flips itself on a click. When the change is refused (a save
+  // failed, or another one is running) the prop stays as it was and React
+  // sets nothing, so put the element back on every render.
+  useEffect(() => {
+    if (ref.current && ref.current.checked !== checked)
+      ref.current.checked = checked
+  })
   return (
     <m3e-switch
       ref={ref}
@@ -283,10 +290,15 @@ export function Checkbox({
   disabled?: boolean
   label?: string
 }) {
-  const ref = useRef<HTMLElement>(null)
+  const ref = useRef<HTMLElement & { checked: boolean }>(null)
   useElementEvent(ref, 'change', (e) =>
     onChange(Boolean((e.target as HTMLInputElement).checked)),
   )
+  // As Switch: a refused change leaves the prop as it was.
+  useEffect(() => {
+    if (ref.current && ref.current.checked !== checked)
+      ref.current.checked = checked
+  })
   return (
     <m3e-checkbox
       ref={ref}

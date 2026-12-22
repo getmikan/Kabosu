@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { CopyTunDiagnostics } from '../api/diagnostics'
 import type { main } from '../api/models'
+import { DesyncHomeChip } from '../components/desync/DesyncHomeChip'
 import { FlagMark } from '../components/FlagMark'
 import { MaterialSymbol } from '../components/MaterialSymbol'
 import { ServerGroups } from '../components/ServerGroups'
@@ -19,10 +20,12 @@ import {
   Shape,
   type ShapeName,
 } from '../ui/M3'
+import type { HomeDesyncSummary } from '../utils/desyncHomeSummary'
 import { formatSpeedKbps } from '../utils/format'
 import {
   decodeSubscriptionAnnouncementDisplay,
   filterProxyNodesForDisplay,
+  isInternalDesyncName,
   isUnsafeGroupName,
   proxyNodeLabelBesideFlag,
 } from '../utils/proxyNames'
@@ -253,6 +256,10 @@ export function HomePage({
   onRefreshService,
   onSelectGroup,
   onSelectNode,
+  desyncOnly = false,
+  desyncSummary = null,
+  onOpenDesync,
+  onStartDesyncOnly,
 }: {
   state: any
   activeProfile: any
@@ -307,6 +314,13 @@ export function HomePage({
   onRefreshService: () => void
   onSelectGroup: (name: string) => void
   onSelectNode: (group: string, node: string) => void
+  /** The active profile is Desync-only: no servers, Rule mode only. */
+  desyncOnly?: boolean
+  /** What Desync covers while it is on (homeDesyncSummary); null hides it. */
+  desyncSummary?: HomeDesyncSummary | null
+  onOpenDesync?: () => void
+  /** Empty Home: "No VPN subscription?" opens the Desync-only onboarding. */
+  onStartDesyncOnly?: () => void
 }) {
   const { t } = useTranslation()
   const [diagCopied, setDiagCopied] = useState(false)
@@ -384,7 +398,7 @@ export function HomePage({
   const groupOptions = orderBySections(sections, proxyGroups, groupNameOf)
     .filter((g: any) => {
       const name = groupNameOf(g)
-      if (isUnsafeGroupName(name)) return false
+      if (isUnsafeGroupName(name) || isInternalDesyncName(name)) return false
       // GLOBAL is mihomo's catch-all selector used only in Global mode; in
       // Rule mode it is dead weight and confuses the active-group pick.
       if (displayMode === 'rule' && name.toUpperCase() === 'GLOBAL')
@@ -447,9 +461,11 @@ export function HomePage({
           <span className="profilePickerText">
             <span className="profilePickerEyebrow">
               {hasAnyProfile
-                ? activeProfile?.type === 'subscription'
-                  ? t('ui.common.subscription')
-                  : t('ui.common.local')
+                ? desyncOnly
+                  ? t('ui.home.desyncOnlySubtitle')
+                  : activeProfile?.type === 'subscription'
+                    ? t('ui.common.subscription')
+                    : t('ui.common.local')
                 : t('expressive.start')}
             </span>
             <strong>
@@ -459,6 +475,9 @@ export function HomePage({
           <MaterialSymbol name="chevron" className="chevronForward" />
         </button>
         <div className="homeTopActions" style={{ '--i': 1 } as CSSProperties}>
+          {desyncSummary && onOpenDesync ? (
+            <DesyncHomeChip summary={desyncSummary} onOpen={onOpenDesync} />
+          ) : null}
           {brandName ? (
             <Button
               variant="tonal"
@@ -593,7 +612,7 @@ export function HomePage({
         {!hasAnyProfile ? (
           <p className="connectionEmptyHint">{t('expressive.importBody')}</p>
         ) : null}
-        {hasAnyProfile && groupOptions.length > 0 ? (
+        {hasAnyProfile && !desyncOnly && groupOptions.length > 0 ? (
           <div className="homePicker" data-tour="server">
             <Select
               className="homePickerGroup"
@@ -648,6 +667,14 @@ export function HomePage({
               {t('ui.home.addSubscription')}
             </Button>
           ) : null}
+          {!hasAnyProfile && onStartDesyncOnly ? (
+            <p className="dsAltLine">
+              <span>{t('ui.home.desyncAltQuestion')}</span>
+              <Button variant="text" icon="unlock" onClick={onStartDesyncOnly}>
+                {t('ui.home.desyncAltLink')}
+              </Button>
+            </p>
+          ) : null}
           {supportUrl ? (
             <Button
               variant="text"
@@ -673,7 +700,7 @@ export function HomePage({
               <Segmented
                 ariaLabel={t('ui.home.routingModeAria')}
                 value={
-                  displayMode === 'global' && !hideGlobalMode
+                  displayMode === 'global' && !hideGlobalMode && !desyncOnly
                     ? 'global'
                     : 'rule'
                 }
@@ -682,11 +709,15 @@ export function HomePage({
                   {
                     value: 'rule' as const,
                     label: t('ui.common.rule'),
-                    title: t('ui.home.ruleTitle'),
+                    title: desyncOnly
+                      ? t('ui.home.desyncOnlyRuleOnly')
+                      : t('ui.home.ruleTitle'),
                   },
                   // Hide-Global-Mode drops the Global option, not the control:
-                  // the user still needs to see which mode is active.
-                  ...(hideGlobalMode
+                  // the user still needs to see which mode is active. A
+                  // Desync-only profile has no Global mode: its routes are
+                  // rules.
+                  ...(hideGlobalMode || desyncOnly
                     ? []
                     : [
                         {
@@ -776,15 +807,28 @@ export function HomePage({
                   </Button>
                 </div>
               ) : null}
-              <StatusRow label={t('ui.home.pickGroup')}>
-                <strong>{groupTitle(sections, pickerGroupName) || '—'}</strong>
-              </StatusRow>
-              <StatusRow label={t('ui.home.activeNode')}>
-                <FlagValue
-                  iso={activeNodeVisual.iso}
-                  text={activeNodeVisual.text || activeNode}
-                />
-              </StatusRow>
+              {/* A Desync-only profile has no servers: one row says so. */}
+              {desyncOnly ? (
+                <StatusRow label={t('ui.home.activeNode')}>
+                  <span className="muted">
+                    {t('ui.home.desyncOnlyNoServers')}
+                  </span>
+                </StatusRow>
+              ) : (
+                <>
+                  <StatusRow label={t('ui.home.pickGroup')}>
+                    <strong>
+                      {groupTitle(sections, pickerGroupName) || '—'}
+                    </strong>
+                  </StatusRow>
+                  <StatusRow label={t('ui.home.activeNode')}>
+                    <FlagValue
+                      iso={activeNodeVisual.iso}
+                      text={activeNodeVisual.text || activeNode}
+                    />
+                  </StatusRow>
+                </>
+              )}
               <StatusRow label="Core">
                 <span
                   className={

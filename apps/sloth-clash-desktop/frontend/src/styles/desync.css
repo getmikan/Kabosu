@@ -1,0 +1,289 @@
+/* Desync: the dialog (manage + onboarding), its rows, the Home chip and the
+   Settings summary. Built on the M3 wrappers; only the layout lives here. */
+
+.dsDialog {
+  --m3e-dialog-max-width: min(760px, 94vw);
+  --m3e-dialog-min-width: min(600px, 94vw);
+}
+.dsTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.dsBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--tertiary-container);
+  color: var(--on-tertiary-container);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 16px;
+}
+.dsLead {
+  margin: 0;
+  color: var(--on-surface-variant);
+}
+.dsNote {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-size: 13px;
+}
+.dsNote[data-kind="warning"] {
+  background: var(--warning-container);
+  color: var(--on-warning-container);
+}
+.dsError {
+  margin: 0;
+  color: var(--error);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.dsMuted {
+  margin: 0;
+  color: var(--on-surface-variant);
+  font-size: 13px;
+}
+
+.dsSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dsSectionTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+.dsList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--radius-lg);
+  background: var(--surface-container-high);
+  overflow: hidden;
+}
+.dsRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 12px 16px;
+}
+.dsRow + .dsRow {
+  border-top: 1px solid var(--outline-variant);
+}
+.dsRow[aria-current="true"] {
+  background: var(--secondary-container);
+}
+.dsRowMain {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.dsRowName {
+  font-weight: 600;
+  color: var(--on-surface);
+  overflow-wrap: anywhere;
+}
+.dsRowMeta {
+  color: var(--on-surface-variant);
+  font-size: 12px;
+}
+.dsRowControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dsRowNotes {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dsRowNote {
+  margin: 0;
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.dsRowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+.dsDomains {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--on-surface-variant);
+  font-size: 12px;
+}
+.dsMore {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  cursor: pointer;
+}
+.dsMore:hover {
+  text-decoration: underline;
+}
+
+/* A status line: a toned dot and the phase text. */
+.dsChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+.dsChipDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--outline);
+}
+.dsChip[data-tone="ok"] .dsChipDot {
+  background: var(--primary);
+}
+.dsChip[data-tone="pending"] .dsChipDot {
+  background: var(--warning);
+}
+.dsChip[data-tone="problem"] .dsChipDot {
+  background: var(--error);
+}
+.dsChip[data-tone="problem"] {
+  color: var(--error);
+}
+.dsStrategy {
+  color: var(--on-surface-variant);
+  font-size: 12px;
+}
+
+/* My rules: the add / edit form. */
+.dsRuleForm {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.9fr) minmax(0, 1.4fr) minmax(
+      130px,
+      0.8fr
+    );
+  gap: 8px;
+  align-items: start;
+}
+.dsRuleFormActions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.dsCaps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dsCapsList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dsCapsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.dsCapsName {
+  min-width: 220px;
+}
+.dsCapsReason {
+  flex-basis: 100%;
+  color: var(--on-surface-variant);
+  font-size: 12px;
+}
+
+.dsFooterLeft {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-right: auto;
+}
+
+/* Home: what Desync covers, with a dot per service; opens the dialog. */
+.homeDesyncChip .dsHomeItems {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.dsHomeItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* An empty Home and the import dialog: the way to Desync without a VPN. */
+.dsAltLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 8px;
+  margin: 0;
+  color: var(--on-surface-variant);
+  font-size: 13px;
+}
+
+/* Import dialog: "Connect Desync". */
+.dsImportChoice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dsImportCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.dsImportCheck[data-disabled] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+@media (max-width: 640px) {
+  .dsRuleForm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Settings: status narrow, the covered services get the rest of the row. */
+.dsSummaryCard .stTunSummary {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+@media (max-width: 640px) {
+  .dsSummaryCard .stTunSummary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.dsSummaryCard .stTunItem dd {
+  white-space: normal;
+}

@@ -27,6 +27,7 @@ import {
   SetTunSettings,
 } from './api/core'
 import { GetCorpVpnStatus } from './api/corp'
+import { GetDesyncStatus } from './api/desync'
 import {
   GetRuntimeDiagEvents,
   OpenPathInExplorer,
@@ -59,7 +60,8 @@ import {
   GenerateAgeKeyPair,
   GetProfilePaths,
   ImportProfileFromText,
-  ImportProfileFromURL,
+  ImportProfileFromURLWithDesync,
+  PeekSubscriptionFromURL,
   ReadProfileConfig,
   RefreshProfileSubscription,
   SetProfileAgeSecretKey,
@@ -83,6 +85,7 @@ import { ApplyUpdate, SetUpdateChannel } from './api/update'
 import { AppChrome } from './components/AppChrome'
 import { Backdrop } from './components/Backdrop'
 import { DeleteProfileModal } from './components/DeleteProfileModal'
+import { DesyncDialog } from './components/desync/DesyncDialog'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import {
   ImportProfileModal,
@@ -115,12 +118,15 @@ import {
 import { useAdvancedInfo } from './hooks/queries/useAdvancedInfo'
 import { useBranding } from './hooks/queries/useBranding'
 import { useConnectionsOverview } from './hooks/queries/useConnectionsOverview'
+import { useDesyncServices } from './hooks/queries/useDesyncServices'
+import { useDesyncStatus } from './hooks/queries/useDesyncStatus'
 import { useMikanAccount } from './hooks/queries/useMikanAccount'
 import { useRulesOverview } from './hooks/queries/useRulesOverview'
 import { useRuntimeDiag } from './hooks/queries/useRuntimeDiag'
 import { useServiceLog } from './hooks/queries/useServiceLog'
 import { useUpdateState } from './hooks/queries/useUpdateState'
 import { useConnectivityChecks } from './hooks/useConnectivityChecks'
+import { useDesyncModal } from './hooks/useDesyncModal'
 import { useDialogFocus } from './hooks/useDialogFocus'
 import { useOfflineProxyGroups } from './hooks/useOfflineProxyGroups'
 import { useProxyDelay } from './hooks/useProxyDelay'
@@ -171,7 +177,13 @@ import type { CompactSettings, ImportModalReason, Screen } from './types/app'
 import { Button, IconButton, Segmented } from './ui/M3'
 import { normalizeHex, resolveAccent } from './utils/accent'
 import { activeNodeOf } from './utils/activeNode'
-import { decodeUnicodeEscapes, extractNodeFlagIso } from './utils/proxyNames'
+import { homeDesyncSummary } from './utils/desyncHomeSummary'
+import { isDesyncOnlyProfile } from './utils/profileKind'
+import {
+  decodeUnicodeEscapes,
+  extractNodeFlagIso,
+  isInternalDesyncName,
+} from './utils/proxyNames'
 import { picksFor, sectionView, sendPicks } from './utils/sections'
 import { serialJobs } from './utils/serial'
 import {
@@ -260,6 +272,15 @@ function App() {
   const [importModalReason, setImportModalReason] =
     useState<ImportModalReason>('manual')
   const [importBusy, setImportBusy] = useState(false)
+  // "Connect Desync" in the import dialog: the user's choice, whether the
+  // provider denies it (asked when the box is checked) and whether this build
+  // can run Desync at all (no choice then).
+  const [importDesync, setImportDesync] = useState(false)
+  const [importDesyncDenied, setImportDesyncDenied] = useState(false)
+  const [importDesyncChecking, setImportDesyncChecking] = useState(false)
+  const [desyncAvailable, setDesyncAvailable] = useState(false)
+  // The Desync dialog: the controls (manage) or the Desync-only onboarding.
+  const desyncModal = useDesyncModal()
   const [connectionsSearch, setConnectionsSearch] = useState('')
   const [ruleProviderBusyMap, setRuleProviderBusyMap] = useState<
     Record<string, boolean>
@@ -1528,6 +1549,29 @@ function App() {
   const displayMode = optimisticMode ?? String(state?.mode?.current ?? 'rule')
   const displayTraffic = optimisticTraffic ?? String(state?.traffic ?? 'proxy')
 
+  // A Desync-only profile: no subscription and no servers, Rule mode only.
+  const activeDesyncOnly = isDesyncOnlyProfile(activeProfile)
+  // Desync for Home: the same shared poll as the Desync dialog, active only
+  // while Home is shown (the Settings card and the dialog keep it alive
+  // themselves). Settings are per profile: another active profile, others.
+  const desyncContext = {
+    connected: state?.connection?.status === 'connected',
+    mode: String(state?.mode?.current ?? ''),
+    traffic: String(state?.traffic ?? ''),
+  }
+  const { snapshot: desyncSnapshot } = useDesyncStatus({
+    ...desyncContext,
+    enabled: screen === 'home',
+    profileId: String(state?.profile?.activeProfileId ?? ''),
+  })
+  const desyncServices = useDesyncServices()
+  const desyncSummary = homeDesyncSummary(
+    t,
+    desyncSnapshot,
+    desyncServices,
+    desyncContext,
+  )
+
   const connectionLabel = useMemo(() => {
     const s = state?.connection?.status
     const health = String(state?.connection?.health ?? '').trim()
@@ -1599,14 +1643,21 @@ function App() {
         state?.proxy?.lastGoodGroup ||
         '',
     ).trim()
-    if (preferred && proxyGroups.some((g: any) => g?.name === preferred))
+    if (
+      preferred &&
+      !isInternalDesyncName(preferred) &&
+      proxyGroups.some((g: any) => g?.name === preferred)
+    )
       return preferred
     const firstSelector = proxyGroups.find(
       (g: any) =>
         String(g?.type ?? '') === 'Selector' &&
-        String(g?.name ?? '').toUpperCase() !== 'GLOBAL',
+        String(g?.name ?? '').toUpperCase() !== 'GLOBAL' &&
+        !isInternalDesyncName(String(g?.name ?? '')),
     )
-    return String(firstSelector?.name ?? preferred)
+    return String(
+      firstSelector?.name ?? (isInternalDesyncName(preferred) ? '' : preferred),
+    )
   }, [
     brandManifest?.primaryProxyGroup,
     state?.proxy?.activeGroup,
@@ -1926,10 +1977,55 @@ function App() {
     setSpotlightOpen(false)
   }, [])
 
+  const resetImportDesync = () => {
+    setImportDesync(false)
+    setImportDesyncDenied(false)
+    setImportDesyncChecking(false)
+  }
+
   const openImportModal = (reason: ImportModalReason) => {
     setImportModalReason(reason)
     setImportModalOpen(true)
     setError('')
+    resetImportDesync()
+    // The Desync choice is offered only when this build's core runs it.
+    GetDesyncStatus()
+      .then((s) => setDesyncAvailable(s.coreSupported === true))
+      .catch(() => setDesyncAvailable(false))
+  }
+
+  const changeImportUrl = (next: string) => {
+    setImportUrl(next)
+    // The choice and the provider's answer belong to one subscription.
+    resetImportDesync()
+  }
+
+  // Checking the box asks the provider first: under X-Desync: deny it stays
+  // unchecked. A failed request leaves it checked; the import decides again.
+  const changeImportDesync = async (next: boolean) => {
+    if (!next) {
+      setImportDesync(false)
+      return
+    }
+    const url = importUrl.trim()
+    if (!url) {
+      setImportDesync(true)
+      return
+    }
+    setImportDesyncChecking(true)
+    try {
+      const peek = await PeekSubscriptionFromURL(url)
+      if (peek?.desyncProviderMode === 'deny') {
+        setImportDesyncDenied(true)
+        setImportDesync(false)
+        return
+      }
+    } catch {
+      // unreachable now; decided at import
+    } finally {
+      setImportDesyncChecking(false)
+    }
+    setImportDesync(true)
   }
 
   const closeImportModal = () => {
@@ -1942,7 +2038,7 @@ function App() {
     try {
       const text = await navigator.clipboard.readText()
       if (importMode === 'paste') setImportContent(text)
-      else setImportUrl(text.trim())
+      else changeImportUrl(text.trim())
     } catch {
       setError(t('ui.toasts.clipboardReadFail'))
     }
@@ -1953,10 +2049,22 @@ function App() {
     setImportBusy(true)
     try {
       const name = importName.trim()
-      if (importMode === 'paste') {
+      if (importMode === 'paste' && !brandManifest?.hideLocalConfigs) {
         await ImportProfileFromText(name, importContent.trim())
       } else {
-        await ImportProfileFromURL(name, importUrl.trim())
+        const connect = desyncAvailable && importDesync && !importDesyncDenied
+        const imported: any = await ImportProfileFromURLWithDesync(
+          name,
+          importUrl.trim(),
+          connect,
+        )
+        const added = imported?.profile?.profiles?.at?.(-1)
+        if (connect && added?.desyncProviderMode === 'deny') {
+          pushToast({
+            kind: 'info',
+            message: t('ui.profiles.importModal.desyncDeniedAtImport'),
+          })
+        }
       }
       await refresh()
       dismissSpotlight()
@@ -2014,18 +2122,22 @@ function App() {
     await refreshServiceInfo()
   }
 
-  const switchTraffic = async (mode: 'proxy' | 'tun') => {
+  /** Switches traffic mode; the error text, empty on success. */
+  const switchTraffic = async (mode: 'proxy' | 'tun'): Promise<string> => {
     setTunBanner('')
     setOptimisticTraffic(mode)
     setError('')
+    let failure = ''
     try {
       await SetTrafficMode(mode)
     } catch (e: any) {
-      setError(String(e))
+      failure = String(e)
+      setError(failure)
     } finally {
       setOptimisticTraffic(null)
       await refresh()
     }
+    return failure
   }
 
   const connectAction = async () => {
@@ -2429,6 +2541,14 @@ function App() {
                       void run(() => SelectProxyGroup(name))
                     }
                     onSelectNode={selectNode}
+                    desyncOnly={activeDesyncOnly}
+                    desyncSummary={desyncSummary}
+                    onOpenDesync={desyncModal.openManage}
+                    onStartDesyncOnly={
+                      brandManifest?.hideLocalConfigs
+                        ? undefined
+                        : desyncModal.openOnboarding
+                    }
                   />
                 ) : null}
                 {screen === 'proxies' ? (
@@ -2458,6 +2578,7 @@ function App() {
                     onPingAll={(group, nodes) =>
                       void runProxyDelayTestAll(group, nodes)
                     }
+                    desyncOnly={activeDesyncOnly}
                   />
                 ) : null}
 
@@ -2473,6 +2594,7 @@ function App() {
                       void refreshProfileById(id)
                     }}
                     onContextMenu={(target) => setProfileMenu(target)}
+                    onOpenDesync={desyncModal.openManage}
                   />
                 ) : null}
 
@@ -2823,6 +2945,7 @@ function App() {
                       serviceInfo={serviceInfo}
                       onEnsureTun={ensureTun}
                       onShowTunModal={() => setShowTunModal(true)}
+                      onOpenDesync={desyncModal.openManage}
                       onApplyDefaultAutoUpdate={() =>
                         void applyDefaultAutoUpdateToProfiles()
                       }
@@ -2905,13 +3028,47 @@ function App() {
           busy={importBusy}
           hidePaste={brandManifest?.hideLocalConfigs}
           onModeChange={setImportMode}
-          onUrlChange={setImportUrl}
+          onUrlChange={changeImportUrl}
           onNameChange={setImportName}
           onContentChange={setImportContent}
           onPasteFromClipboard={() => pasteFromClipboard()}
           onClose={closeImportModal}
           onSubmit={() => performImportAndClose()}
+          desync={
+            desyncAvailable
+              ? {
+                  checked: importDesync,
+                  denied: importDesyncDenied,
+                  checking: importDesyncChecking,
+                  onChange: (next) => void changeImportDesync(next),
+                }
+              : undefined
+          }
+          onStartDesyncOnly={() => {
+            closeImportModal()
+            desyncModal.openOnboarding()
+          }}
         />
+
+        {desyncModal.view ? (
+          <DesyncDialog
+            view={desyncModal.view}
+            connected={state?.connection?.status === 'connected'}
+            mode={String(state?.mode?.current ?? '')}
+            traffic={String(state?.traffic ?? '')}
+            profiles={state?.profile?.profiles}
+            refresh={refresh}
+            onEnableTun={() => switchTraffic('tun')}
+            onClose={desyncModal.close}
+            onCreated={(name) => {
+              dismissSpotlight()
+              pushToast({
+                kind: 'success',
+                message: t('desync.onboarding.created', { name }),
+              })
+            }}
+          />
+        ) : null}
 
         <ProfileMergeModal
           target={profileMergeModal}
@@ -3007,6 +3164,11 @@ function App() {
           target={profileEditInfo}
           name={profileEditName}
           url={profileEditUrl}
+          desyncOnly={isDesyncOnlyProfile(
+            state?.profile?.profiles?.find(
+              (p: any) => p.id === profileEditInfo?.id,
+            ),
+          )}
           urlLocked={Boolean(
             state?.profile?.profiles?.find(
               (p: any) => p.id === profileEditInfo?.id,

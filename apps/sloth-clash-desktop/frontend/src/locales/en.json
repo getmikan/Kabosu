@@ -533,7 +533,12 @@
       "insightExit": "Exit",
       "insightDirect": "Direct",
       "insightLatency": "Latency",
-      "insightSpeed": "Speed"
+      "insightSpeed": "Speed",
+      "desyncOnlySubtitle": "Desync only · no VPN",
+      "desyncOnlyRuleOnly": "A Desync-only profile works in Rule mode only: its Desync routes are rules, and there is no server for Global mode",
+      "desyncOnlyNoServers": "None · Desync routes only",
+      "desyncAltQuestion": "No VPN subscription?",
+      "desyncAltLink": "Unblock YouTube & Discord without VPN"
     },
     "profiles": {
       "title": "Profiles",
@@ -575,7 +580,14 @@
         "namePlaceholderUrl": "Empty = use Profile-Title from server",
         "namePlaceholderPaste": "Empty = \"Local config\"",
         "pasteFromClipboard": "Paste from clipboard",
-        "loadFromFile": "Load from file…"
+        "loadFromFile": "Load from file…",
+        "desyncAltQuestion": "No VPN subscription?",
+        "desyncAltLink": "Desync only (no VPN)",
+        "desyncConnect": "Connect Desync to this subscription",
+        "desyncConnectHint": "YouTube, Discord and your Desync sites will bypass the subscription and fall back to it where Desync does not work. Leave unchecked if unsure: you can turn it on later in Desync.",
+        "desyncChecking": "Checking whether the provider allows Desync…",
+        "desyncDenied": "Your provider does not allow Desync for this subscription.",
+        "desyncDeniedAtImport": "Subscription added without Desync: the provider does not allow it."
       },
       "editInfo": {
         "title": "Edit profile info",
@@ -690,7 +702,13 @@
         "badgeTitle": "This profile’s script failed on the last run"
       },
       "daysLeft_one": "{{count}} day left",
-      "daysLeft_other": "{{count}} days left"
+      "daysLeft_other": "{{count}} days left",
+      "desyncOnly": {
+        "desyncOn": "No VPN · Desync on",
+        "editBlurb": "A Desync-only profile has no subscription, so only its name can be changed.",
+        "configure": "Set up",
+        "configureAria": "Desync settings"
+      }
     },
     "proxies": {
       "title": "Proxies",
@@ -729,7 +747,8 @@
       "hiddenChipHint": "This group is marked hidden by the subscription.",
       "chainHint": "Citrus chain: hop order comes from the configuration. The core manages route checks and health.",
       "chainFailed": "Chain failed",
-      "offlineHint": "The core is not running: the server you pick is applied as soon as you connect."
+      "offlineHint": "The core is not running: the server you pick is applied as soon as you connect.",
+      "desyncOnlyEmpty": "This profile has no proxy servers — only Desync routes. Everything else connects directly."
     },
     "rules": {
       "title": "Rules",
@@ -1105,5 +1124,205 @@
     "when": "Reports go only for a subscription from a mikan panel, at most every 15 minutes or as the panel asks.",
     "changes": "While connected, Kabosu asks the panel whether the servers changed and applies the new subscription at once.",
     "reports": "A problem report goes only when you send one."
+  },
+  "desync": {
+    "title": "Desync",
+    "enabled": "Enable Desync",
+    "unsupportedCore": "This build does not include a compatible core.",
+    "voice": "Discord voice",
+    "checkNetwork": "Check network",
+    "enableTun": "Turn on TUN",
+    "enablingTun": "Turning on TUN…",
+    "reconnectVoice": "Reconnect voice",
+    "reconnecting": "Reconnecting…",
+    "reconnected": "Discord is reconnecting voice",
+    "reconnectedNone": "No active voice connection to reconnect",
+    "copy": "Copy diagnostics",
+    "copying": "Preparing report…",
+    "copied": "Copied",
+    "loading": "Loading settings…",
+    "phase": {
+      "disabled": "Off",
+      "connect": "Connect on Home",
+      "rule": "Select Rule mode",
+      "needs_tun": "Enable TUN for voice",
+      "waiting": "Waiting for a Discord voice connection",
+      "testing": "Finding a strategy · {{attempt}}/{{total}}",
+      "ready": "HTTPS available · automatic",
+      "observing": "Checking voice traffic · rejoin the channel if needed",
+      "transport": "UDP exchange detected",
+      "media": "Media traffic in both directions",
+      "receiving": "Receiving media",
+      "partial": "One media connection stalled; other connections are working",
+      "interrupted": "UDP traffic interrupted; waiting for recovery",
+      "failed": "Desync and VPN unavailable · retrying automatically",
+      "checking": "Confirming a connection failure",
+      "profile": "Through VPN (Desync didn't work here)",
+      "profile_failed": "VPN unavailable too · retrying",
+      "queued": "Waiting for a check",
+      "not_needed": "Not blocked · Desync not needed",
+      "unavailable": "Desync can't unblock this site",
+      "no_strategy": "No working strategy · connecting directly, retrying automatically",
+      "failed_direct": "Desync unavailable · retrying automatically",
+      "fixed": "Default strategy · apps aren’t tested",
+      "route_vpn": "Through VPN",
+      "route_direct": "Directly"
+    },
+    "copyFailed": "Could not copy diagnostics",
+    "homeChipAria": "Desync status · open Desync",
+    "error": {
+      "unsupported_core": "This build's core does not support Desync.",
+      "unsupported_udp_core": "This build's core does not support Discord voice through Desync.",
+      "no_selection": "Turn on a service or add a site first.",
+      "discord_platform": "Discord through Desync works on Windows only.",
+      "no_profile": "Add or choose a profile first: Desync settings belong to a profile.",
+      "provider_denied": "Your provider does not allow Desync for this subscription."
+    },
+    "custom": {
+      "title": "My rules",
+      "hint": "Send a site or an app your way: through Desync (a working strategy is found automatically), through your VPN, or directly. Your rules go before the subscription’s.",
+      "inputLabel": "Domain",
+      "add": "Add",
+      "remove": "Remove {{domain}}",
+      "ipHint": "Likely blocked by IP address; it goes through your VPN.",
+      "ipHintDirect": "Likely blocked by IP address. Without a VPN this site stays blocked.",
+      "limitReached": "Up to {{limit}} rules.",
+      "homeItem": "My rules {{count}}",
+      "error": {
+        "empty": "Enter a domain, for example example.com.",
+        "invalid": "This is not a valid domain name.",
+        "ip": "Enter a domain name, not an IP address.",
+        "wildcard": "Enter the domain without * or +. — subdomains are included automatically.",
+        "public_suffix": "Enter a site’s domain, not a whole zone such as com or co.uk.",
+        "builtin": "This domain is covered by the built-in YouTube or Discord switch.",
+        "duplicate": "This rule is already in the list.",
+        "limit": "Up to {{limit}} rules and popular services can go through Desync. Remove one, or send this one to the VPN or directly.",
+        "not_found": "This entry no longer exists. The list was refreshed.",
+        "service_overlap": "Already covered by {{name}} in Popular services.",
+        "unknown_service": "This service is not available in this version.",
+        "rule_limit": "You can add up to {{limit}} rules.",
+        "invalid_process": "Enter an app’s process name, for example Telegram.exe.",
+        "invalid_kind": "Choose what the rule matches.",
+        "invalid_route": "Choose where the rule sends traffic.",
+        "no_vpn": "This profile has no VPN. Choose Desync or Direct.",
+        "process_empty": "Enter a process name, for example Telegram.exe.",
+        "process_wildcard": "Enter the exact process name, without * or ?.",
+        "process_duplicate": "This app is already in the list."
+      },
+      "hintDesyncOnly": "Send a site or an app through Desync (a working strategy is found automatically) or directly."
+    },
+    "lead": "YouTube, Discord and the sites you add go directly through Desync, outside your VPN. Where Desync doesn't help, they go through the VPN.",
+    "leadDesyncOnly": "Unblocks YouTube, Discord and the sites you add without a VPN. Everything else connects directly.",
+    "summary": {
+      "status": "Status",
+      "covers": "Covers",
+      "nothing": "Nothing selected",
+      "open": "Open"
+    },
+    "onboarding": {
+      "title": "Unblock without VPN",
+      "lead": "YouTube, Discord and the sites you add will go through Desync. Everything else connects directly.",
+      "hint": {
+        "youtube": "Videos and the website",
+        "discord": "Chat and voice"
+      },
+      "nameLabel": "Profile name",
+      "defaultName": "Desync only",
+      "needSelection": "Turn on a service or add a site.",
+      "create": "Create profile",
+      "creating": "Creating…",
+      "created": "“{{name}}” is active: Desync is on.",
+      "notCreated": "The profile was not created. Try again."
+    },
+    "services": {
+      "title": "Popular services",
+      "more": "+{{count}} more",
+      "less": "Hide",
+      "shared": "Also routes {{domains}}: it is shared with {{names}}, so {{names}} images on other sites go this way too.",
+      "replaced_one": "Replaced {{domains}}: {{name}} covers it.",
+      "replaced_other": "Replaced {{domains}}: {{name}} covers them.",
+      "error": {
+        "duplicate": "This service is already on the list.",
+        "limit": "Up to {{limit}} popular services and rules can go through Desync. Remove one first, or send a rule to the VPN or directly.",
+        "not_found": "This service entry no longer exists. The list was refreshed.",
+        "unknown_service": "This service is not available in this version."
+      }
+    },
+    "strategy": {
+      "line": "Strategy: {{strategy}}",
+      "voiceLine": "Voice strategy: {{strategy}}",
+      "named": "{{name}}, variant {{variant}}",
+      "automatic": "chosen automatically",
+      "kind": {
+        "tlsrec": "Split the TLS record",
+        "tlsrec-random": "Split the TLS record at random points",
+        "split": "Split the first packet",
+        "split-random": "Split the first packet at a random point",
+        "tlsrec-split": "Split the TLS record and the first packet",
+        "split-wait": "Split the first packet and wait for delivery",
+        "disorder": "Send the first piece out of order",
+        "oob": "Add an out-of-band byte",
+        "disorder-oob": "Out of order, with an out-of-band byte",
+        "fake": "Send a decoy packet first",
+        "fake-split": "Split and send a decoy packet first",
+        "udp-zero": "Send decoy datagrams first",
+        "udp-quic": "Send decoy QUIC packets first"
+      },
+      "catalogDefault": "default"
+    },
+    "caps": {
+      "title": "What this computer can do",
+      "count": "{{supported}} of {{total}} methods available",
+      "note": "What this version of the app can do on this system. This is not a network test: which method works depends on your network.",
+      "supported": "Available",
+      "supportedInferred": "Available · timing estimated",
+      "inferredHint": "Supported, but the moment it waits for is estimated rather than read from the system.",
+      "unsupported": "Not available",
+      "strategies": "Automatic selection tries {{tried}} of {{total}} strategies on this computer.",
+      "method": {
+        "tlsrec": "Splitting the TLS record",
+        "split": "Splitting the first packet",
+        "split-wait-sent": "Waiting until a piece is sent",
+        "split-wait-acked": "Waiting until a piece is delivered",
+        "disorder": "Sending pieces out of order",
+        "oob": "Out-of-band byte",
+        "fake-tcp": "Decoy packets (websites)",
+        "fake-udp": "Decoy packets (voice)"
+      }
+    },
+    "rules": {
+      "kindLabel": "Rule type",
+      "routeLabel": "Route",
+      "kind": {
+        "suffix": "Domain and subdomains",
+        "domain": "Exact domain",
+        "process": "App"
+      },
+      "kindShort": {
+        "suffix": "with subdomains",
+        "domain": "exact domain",
+        "process": "app"
+      },
+      "route": {
+        "desync": "Desync (auto)",
+        "vpn": "VPN",
+        "direct": "Direct"
+      },
+      "valueLabel": {
+        "domain": "Domain",
+        "process": "Process name"
+      },
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit {{value}}",
+      "processHint": "An app can’t be tested like a site, so Desync uses its default strategy for it."
+    },
+    "provider": {
+      "denied": "Disabled by your provider: Desync is not allowed for this subscription.",
+      "turnedOff": "Your provider turned Desync off for this subscription. You can turn it on again.",
+      "recommended": "Your provider recommends Desync for this subscription."
+    },
+    "experimental": "Experimental",
+    "experimentalHint": "Desync is new: it may not work on every network, and its options can still change."
   }
 }

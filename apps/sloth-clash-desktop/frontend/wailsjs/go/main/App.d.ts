@@ -6,6 +6,14 @@ import { options } from '../models'
 
 export function ActivateProfile(arg1: string): Promise<main.AppState>
 
+export function AddDesyncCustomDomain(arg1: string): Promise<main.DesyncStatus>
+
+export function AddDesyncRule(
+  arg1: main.DesyncRuleInput,
+): Promise<main.DesyncStatus>
+
+export function AddDesyncService(arg1: string): Promise<main.DesyncStatus>
+
 export function ApplyBrandDebugHeaders(
   arg1: string,
 ): Promise<main.ActiveBranding>
@@ -155,6 +163,11 @@ export function Connect(): Promise<main.AppState>
 
 export function CopyTunDiagnostics(): Promise<string>
 
+export function CreateDesyncOnlyProfile(
+  arg1: string,
+  arg2: main.DesyncSettings,
+): Promise<main.AppState>
+
 export function DeleteCustomProxy(
   arg1: string,
 ): Promise<main.AppRoutingSettings>
@@ -166,6 +179,27 @@ export function DeleteRoute(arg1: string): Promise<main.AppRoutingSettings>
 export function DeriveAgePublicKey(arg1: string): Promise<string>
 
 export function Disconnect(): Promise<main.AppState>
+
+export function DraftDesyncAddCustomDomain(
+  arg1: main.DesyncSettings,
+  arg2: string,
+): Promise<main.DesyncSettings>
+
+export function DraftDesyncAddRule(
+  arg1: main.DesyncSettings,
+  arg2: main.DesyncRuleInput,
+): Promise<main.DesyncSettings>
+
+export function DraftDesyncAddService(
+  arg1: main.DesyncSettings,
+  arg2: string,
+): Promise<main.DesyncSettings>
+
+export function DraftDesyncUpdateRule(
+  arg1: main.DesyncSettings,
+  arg2: string,
+  arg3: main.DesyncRuleInput,
+): Promise<main.DesyncSettings>
 
 export function EnsureTunReady(): Promise<main.TunSetupResult>
 
@@ -196,6 +230,14 @@ export function GetCorpVpnCredentials(): Promise<main.CorpVpnCredentials>
 export function GetCorpVpnStatus(): Promise<main.CorpVpnStatus>
 
 export function GetDesktopPrefs(): Promise<main.DesktopPrefs>
+
+export function GetDesyncAutoStatus(): Promise<main.DesyncAutoStatus>
+
+export function GetDesyncCapabilities(): Promise<main.DesyncCapabilityReport>
+
+export function GetDesyncDiagnosticReport(): Promise<string>
+
+export function GetDesyncStatus(): Promise<main.DesyncStatus>
 
 export function GetLaunchOnStartupPreference(): Promise<boolean>
 
@@ -237,6 +279,12 @@ export function ImportProfileFromURL(
   arg2: string,
 ): Promise<main.AppState>
 
+export function ImportProfileFromURLWithDesync(
+  arg1: string,
+  arg2: string,
+  arg3: boolean,
+): Promise<main.AppState>
+
 export function ImportProxies(
   arg1: string,
   arg2: boolean,
@@ -245,6 +293,8 @@ export function ImportProxies(
 export function InstallService(): Promise<main.TunSetupResult>
 
 export function IsBootSettled(): Promise<boolean>
+
+export function ListDesyncServices(): Promise<Array<main.DesyncService>>
 
 export function ListProfiles(): Promise<Array<main.Profile>>
 
@@ -258,6 +308,8 @@ export function MoveRoute(
 ): Promise<main.AppRoutingSettings>
 
 export function NavigateUIScreen(arg1: string): Promise<void>
+
+export function NewDesyncDraft(): Promise<main.DesyncSettings>
 
 export function OnSecondInstance(
   arg1: options.SecondInstanceData,
@@ -286,6 +338,8 @@ export function ReadProfileConfig(arg1: string): Promise<main.ProfileConfigPeek>
 
 export function ReadServiceLatestLog(arg1: number): Promise<main.ServiceLogPeek>
 
+export function ReconnectDiscordUDP(): Promise<number>
+
 export function RefreshHomeInsight(): Promise<main.AppState>
 
 export function RefreshProfileSubscription(arg1: string): Promise<main.AppState>
@@ -293,6 +347,10 @@ export function RefreshProfileSubscription(arg1: string): Promise<main.AppState>
 export function RefreshProxies(): Promise<main.AppState>
 
 export function RefreshSlothServiceStatus(): Promise<main.ServiceState>
+
+export function RemoveDesyncCustomDomain(
+  arg1: string,
+): Promise<main.DesyncStatus>
 
 export function RenameProfile(
   arg1: string,
@@ -302,6 +360,8 @@ export function RenameProfile(
 export function ResetSubscriptionCache(): Promise<void>
 
 export function RestartCore(): Promise<void>
+
+export function RetryDesyncAuto(): Promise<main.DesyncAutoStatus>
 
 export function SaveCustomProxy(
   arg1: main.CustomProxy,
@@ -326,6 +386,15 @@ export function SetCloseToTrayPreference(arg1: boolean): Promise<main.AppState>
 export function SetConnectionSettings(
   arg1: main.ConnectionSettings,
 ): Promise<main.DesktopPrefs>
+
+export function SetDesyncCustomDomainEnabled(
+  arg1: string,
+  arg2: boolean,
+): Promise<main.DesyncStatus>
+
+export function SetDesyncSettings(
+  arg1: main.DesyncSettings,
+): Promise<main.DesyncStatus>
 
 export function SetExperimentalSettings(
   arg1: main.ExperimentalSettings,
@@ -426,6 +495,11 @@ export function TestProxyGroupDelay(
 ): Promise<Record<string, number>>
 
 export function UnbindMikanDevice(arg1: number): Promise<main.MikanActionResult>
+
+export function UpdateDesyncRule(
+  arg1: string,
+  arg2: main.DesyncRuleInput,
+): Promise<main.DesyncStatus>
 
 export function UpdateProfileInfo(
   arg1: string,

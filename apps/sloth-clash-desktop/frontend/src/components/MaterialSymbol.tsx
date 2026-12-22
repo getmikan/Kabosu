@@ -12,6 +12,7 @@ import Check from '@material-symbols/svg-400/rounded/check.svg?react'
 import Chevron from '@material-symbols/svg-400/rounded/chevron_left.svg?react'
 import Next from '@material-symbols/svg-400/rounded/chevron_right.svg?react'
 import Close from '@material-symbols/svg-400/rounded/close.svg?react'
+import Copy from '@material-symbols/svg-400/rounded/content_copy.svg?react'
 import Maximize from '@material-symbols/svg-400/rounded/crop_square.svg?react'
 import Moon from '@material-symbols/svg-400/rounded/dark_mode.svg?react'
 import Data from '@material-symbols/svg-400/rounded/database.svg?react'
@@ -31,7 +32,9 @@ import Lan from '@material-symbols/svg-400/rounded/lan.svg?react'
 import Proxies from '@material-symbols/svg-400/rounded/language.svg?react'
 import Sun from '@material-symbols/svg-400/rounded/light_mode.svg?react'
 import LinkOff from '@material-symbols/svg-400/rounded/link_off.svg?react'
+import Unlock from '@material-symbols/svg-400/rounded/lock_open.svg?react'
 import More from '@material-symbols/svg-400/rounded/more_vert.svg?react'
+import NetworkCheck from '@material-symbols/svg-400/rounded/network_check.svg?react'
 import OpenInNew from '@material-symbols/svg-400/rounded/open_in_new.svg?react'
 import Palette from '@material-symbols/svg-400/rounded/palette.svg?react'
 import Pause from '@material-symbols/svg-400/rounded/pause.svg?react'
@@ -105,6 +108,9 @@ const icons = {
   linkOff: LinkOff,
   openInNew: OpenInNew,
   payments: Payments,
+  copy: Copy,
+  unlock: Unlock,
+  networkCheck: NetworkCheck,
 }
 
 export type MaterialSymbolName = keyof typeof icons

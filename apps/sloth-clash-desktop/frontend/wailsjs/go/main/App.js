@@ -6,6 +6,18 @@ export function ActivateProfile(arg1) {
   return window['go']['main']['App']['ActivateProfile'](arg1)
 }
 
+export function AddDesyncCustomDomain(arg1) {
+  return window['go']['main']['App']['AddDesyncCustomDomain'](arg1)
+}
+
+export function AddDesyncRule(arg1) {
+  return window['go']['main']['App']['AddDesyncRule'](arg1)
+}
+
+export function AddDesyncService(arg1) {
+  return window['go']['main']['App']['AddDesyncService'](arg1)
+}
+
 export function ApplyBrandDebugHeaders(arg1) {
   return window['go']['main']['App']['ApplyBrandDebugHeaders'](arg1)
 }
@@ -186,6 +198,10 @@ export function CopyTunDiagnostics() {
   return window['go']['main']['App']['CopyTunDiagnostics']()
 }
 
+export function CreateDesyncOnlyProfile(arg1, arg2) {
+  return window['go']['main']['App']['CreateDesyncOnlyProfile'](arg1, arg2)
+}
+
 export function DeleteCustomProxy(arg1) {
   return window['go']['main']['App']['DeleteCustomProxy'](arg1)
 }
@@ -204,6 +220,22 @@ export function DeriveAgePublicKey(arg1) {
 
 export function Disconnect() {
   return window['go']['main']['App']['Disconnect']()
+}
+
+export function DraftDesyncAddCustomDomain(arg1, arg2) {
+  return window['go']['main']['App']['DraftDesyncAddCustomDomain'](arg1, arg2)
+}
+
+export function DraftDesyncAddRule(arg1, arg2) {
+  return window['go']['main']['App']['DraftDesyncAddRule'](arg1, arg2)
+}
+
+export function DraftDesyncAddService(arg1, arg2) {
+  return window['go']['main']['App']['DraftDesyncAddService'](arg1, arg2)
+}
+
+export function DraftDesyncUpdateRule(arg1, arg2, arg3) {
+  return window['go']['main']['App']['DraftDesyncUpdateRule'](arg1, arg2, arg3)
 }
 
 export function EnsureTunReady() {
@@ -266,6 +298,22 @@ export function GetDesktopPrefs() {
   return window['go']['main']['App']['GetDesktopPrefs']()
 }
 
+export function GetDesyncAutoStatus() {
+  return window['go']['main']['App']['GetDesyncAutoStatus']()
+}
+
+export function GetDesyncCapabilities() {
+  return window['go']['main']['App']['GetDesyncCapabilities']()
+}
+
+export function GetDesyncDiagnosticReport() {
+  return window['go']['main']['App']['GetDesyncDiagnosticReport']()
+}
+
+export function GetDesyncStatus() {
+  return window['go']['main']['App']['GetDesyncStatus']()
+}
+
 export function GetLaunchOnStartupPreference() {
   return window['go']['main']['App']['GetLaunchOnStartupPreference']()
 }
@@ -326,6 +374,14 @@ export function ImportProfileFromURL(arg1, arg2) {
   return window['go']['main']['App']['ImportProfileFromURL'](arg1, arg2)
 }
 
+export function ImportProfileFromURLWithDesync(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ImportProfileFromURLWithDesync'](
+    arg1,
+    arg2,
+    arg3,
+  )
+}
+
 export function ImportProxies(arg1, arg2) {
   return window['go']['main']['App']['ImportProxies'](arg1, arg2)
 }
@@ -336,6 +392,10 @@ export function InstallService() {
 
 export function IsBootSettled() {
   return window['go']['main']['App']['IsBootSettled']()
+}
+
+export function ListDesyncServices() {
+  return window['go']['main']['App']['ListDesyncServices']()
 }
 
 export function ListProfiles() {
@@ -356,6 +416,10 @@ export function MoveRoute(arg1, arg2) {
 
 export function NavigateUIScreen(arg1) {
   return window['go']['main']['App']['NavigateUIScreen'](arg1)
+}
+
+export function NewDesyncDraft() {
+  return window['go']['main']['App']['NewDesyncDraft']()
 }
 
 export function OnSecondInstance(arg1) {
@@ -398,6 +462,10 @@ export function ReadServiceLatestLog(arg1) {
   return window['go']['main']['App']['ReadServiceLatestLog'](arg1)
 }
 
+export function ReconnectDiscordUDP() {
+  return window['go']['main']['App']['ReconnectDiscordUDP']()
+}
+
 export function RefreshHomeInsight() {
   return window['go']['main']['App']['RefreshHomeInsight']()
 }
@@ -414,6 +482,10 @@ export function RefreshSlothServiceStatus() {
   return window['go']['main']['App']['RefreshSlothServiceStatus']()
 }
 
+export function RemoveDesyncCustomDomain(arg1) {
+  return window['go']['main']['App']['RemoveDesyncCustomDomain'](arg1)
+}
+
 export function RenameProfile(arg1, arg2) {
   return window['go']['main']['App']['RenameProfile'](arg1, arg2)
 }
@@ -424,6 +496,10 @@ export function ResetSubscriptionCache() {
 
 export function RestartCore() {
   return window['go']['main']['App']['RestartCore']()
+}
+
+export function RetryDesyncAuto() {
+  return window['go']['main']['App']['RetryDesyncAuto']()
 }
 
 export function SaveCustomProxy(arg1, arg2) {
@@ -452,6 +528,14 @@ export function SetCloseToTrayPreference(arg1) {
 
 export function SetConnectionSettings(arg1) {
   return window['go']['main']['App']['SetConnectionSettings'](arg1)
+}
+
+export function SetDesyncCustomDomainEnabled(arg1, arg2) {
+  return window['go']['main']['App']['SetDesyncCustomDomainEnabled'](arg1, arg2)
+}
+
+export function SetDesyncSettings(arg1) {
+  return window['go']['main']['App']['SetDesyncSettings'](arg1)
 }
 
 export function SetExperimentalSettings(arg1) {
@@ -564,6 +648,10 @@ export function TestProxyGroupDelay(arg1) {
 
 export function UnbindMikanDevice(arg1) {
   return window['go']['main']['App']['UnbindMikanDevice'](arg1)
+}
+
+export function UpdateDesyncRule(arg1, arg2) {
+  return window['go']['main']['App']['UpdateDesyncRule'](arg1, arg2)
 }
 
 export function UpdateProfileInfo(arg1, arg2, arg3) {
