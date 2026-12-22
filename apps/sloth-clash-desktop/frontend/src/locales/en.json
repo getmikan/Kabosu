@@ -243,6 +243,7 @@
     "startMinimized": "Start minimized",
     "launchOnStartup": "Launch on startup",
     "autoConnectOnStartup": "Auto-connect on startup",
+    "autoConnectFromProvider": "Set by your subscription's provider until you change it.",
     "closeToTray": "Close to tray (else quit)",
     "connection": "Connection",
     "smartDns": "Smart DNS fallback",
@@ -967,6 +968,7 @@
     },
     "toasts": {
       "profileAddedFromLink": "Profile “{{name}}” added from link.",
+      "subscriptionMoved": "{{name}}: your provider moved the subscription to {{host}}.",
       "subAddedFromLink": "Subscription added from link.",
       "subAddFromLinkFailed": "Could not add subscription from link.",
       "coreRestarting": "Core exited — auto-restarting...",

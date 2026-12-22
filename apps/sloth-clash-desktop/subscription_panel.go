@@ -34,6 +34,13 @@ type SubscriptionPanel struct {
 	// MikanConn is the connections' version the response carried (X-Mikan-Conn); ""
 	// from a panel older than mikan #303. GET app/changes takes it as since.
 	MikanConn string `json:"mikanConn,omitempty"`
+	// MoveTo (X-Subscription-Url) and FallbackURL (X-Subscription-Fallback-Url):
+	// the operator moves the subscription, see subscription_move.go.
+	MoveTo      string `json:"moveTo,omitempty"`
+	FallbackURL string `json:"fallbackUrl,omitempty"`
+	// AutoConnect (X-Auto-Connect, parseAutoConnect): the default of "Auto-connect
+	// on startup" until the user flips it; "" when the header is absent.
+	AutoConnect string `json:"autoConnect,omitempty"`
 }
 
 type MikanGroups struct {
@@ -196,6 +203,9 @@ func parseSubscriptionPanel(subURL string, h http.Header) *SubscriptionPanel {
 		Groups: parseMikanGroups(h.Get("X-Mikan-Groups")), Brand: parseBrandManifest(h.Get),
 		Sections: parseMikanSections(h.Get(mikanapi.SectionsHeader)),
 		Mikan:    mikanapi.IsPanel(h), MikanConn: mikanapi.ConnOf(h),
+		MoveTo:      subscriptionAddress(h.Get(subscriptionMoveHeader)),
+		FallbackURL: subscriptionAddress(h.Get(subscriptionFallbackHeader)),
+		AutoConnect: parseAutoConnect(h.Get("X-Auto-Connect")),
 	}
 	if n, err := strconv.Atoi(brandRawValue(headerFirstNonEmpty(h, []string{"Profile-Update-Interval", "Update-Interval", "X-Profile-Update-Interval"}))); err == nil && n >= 1 && n <= 720 {
 		p.UpdateIntervalMinutes = n * 60

@@ -336,6 +336,9 @@ function App() {
   const [settings, setSettings] = useState<CompactSettings>(() =>
     loadCompactSettings(),
   )
+  // Whether the user has set Auto-connect on startup (prefs.json); until then
+  // the active subscription's X-Auto-Connect sets its default.
+  const [autoConnectChosen, setAutoConnectChosen] = useState(false)
   const [settingsBusy, setSettingsBusy] = useState(false)
   const [trayAvailable, setTrayAvailable] = useState(false)
   const [showBuiltinProxyGroups, setShowBuiltinProxyGroups] = useState(false)
@@ -721,6 +724,23 @@ function App() {
     },
     [pushToast],
   )
+
+  // The operator moved a subscription (X-Subscription-Url or its spare
+  // address): the profile now uses the new address. Only the host is shown.
+  useEffect(() => {
+    const off = EventsOn('subscription:moved', (payload: unknown) => {
+      const p = payload as { name?: string; host?: string }
+      if (!p?.host) return
+      pushToast({
+        kind: 'info',
+        message: t('ui.toasts.subscriptionMoved', {
+          name: String(p.name ?? ''),
+          host: String(p.host),
+        }),
+      })
+    })
+    return () => off()
+  }, [pushToast])
 
   useEffect(() => {
     const off = EventsOn('app:install-config', (payload: unknown) => {
@@ -1227,6 +1247,9 @@ function App() {
       autoConnectOnStartup: ui.autoConnectOnStartup === true,
       closeToTray: ui.closeToTray !== false,
     }))
+    setAutoConnectChosen(
+      ui.autoConnectChosen === true || ui.autoConnectOnStartup === true,
+    )
   }
 
   // Toggle one of the backend-owned startup/window prefs: optimistic flip,
@@ -1238,17 +1261,23 @@ function App() {
     value: boolean,
   ) => {
     const prevValue = settings[key]
+    const prevChosen = autoConnectChosen
+    // Flipping Auto-connect makes it the user's choice, over the provider's.
+    const chosen = prevChosen || key === 'autoConnectOnStartup'
     setSetting(key, value)
+    setAutoConnectChosen(chosen)
     const next = {
       startMinimized: settings.startMinimized,
       autoConnectOnStartup: settings.autoConnectOnStartup,
       closeToTray: settings.closeToTray,
+      autoConnectChosen: chosen,
       [key]: value,
     }
     void SetUISettings(new main.UISettings(next))
       .then((prefs) => applyUiPrefs((prefs as any)?.ui))
       .catch((e) => {
         setSetting(key, prevValue)
+        setAutoConnectChosen(prevChosen)
         pushToast({ kind: 'error', message: String(e) })
       })
   }
@@ -1458,6 +1487,7 @@ function App() {
       setCustomAccent(null)
       setLang('en')
       setSettings(DEFAULT_SETTINGS)
+      setAutoConnectChosen(false)
       // Backend-owned toggles reset too, otherwise the next launch would
       // restore them from prefs.json over the defaults shown here.
       try {
@@ -1508,6 +1538,17 @@ function App() {
     const id = state?.profile?.activeProfileId
     return state?.profile?.profiles?.find((p: any) => p.id === id)
   }, [state])
+
+  // X-Auto-Connect of the active subscription (boot, open, both or none) sets
+  // the default of Auto-connect on startup until the user flips the switch.
+  // Kabosu has one switch for starting with the system and opening by hand,
+  // so any of them turns it on.
+  const providerAutoConnect = String(activeProfile?.panel?.autoConnect ?? '')
+  const autoConnectFromProvider =
+    !autoConnectChosen && providerAutoConnect !== ''
+  const autoConnectOnStartup = autoConnectFromProvider
+    ? providerAutoConnect !== 'none'
+    : settings.autoConnectOnStartup === true
 
   // The Account screen of a mikan panel's subscription (mikan #303): its item
   // shows only while the panel answers the app endpoints. The revision moves
@@ -2079,8 +2120,7 @@ function App() {
   // the freshest closure) for all the usual guards + error toasts.
   const connectActionRef = useRef(connectAction)
   connectActionRef.current = connectAction
-  const canAutoConnect =
-    settings.autoConnectOnStartup === true && hasActiveProfile
+  const canAutoConnect = autoConnectOnStartup && hasActiveProfile
   useEffect(() => {
     if (!canAutoConnect) return
     let cancelled = false
@@ -2756,7 +2796,8 @@ function App() {
                       accent={customAccent}
                       onSetAccent={setCustomAccent}
                       lang={lang}
-                      settings={settings}
+                      settings={{ ...settings, autoConnectOnStartup }}
+                      autoConnectFromProvider={autoConnectFromProvider}
                       settingsBusy={settingsBusy}
                       trayAvailable={trayAvailable}
                       trayIconStyle={trayIconStyle}

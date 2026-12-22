@@ -510,6 +510,10 @@ type UISettings struct {
 	StartMinimized       *bool `json:"startMinimized,omitempty"`
 	AutoConnectOnStartup *bool `json:"autoConnectOnStartup,omitempty"`
 	CloseToTray          *bool `json:"closeToTray,omitempty"`
+	// AutoConnectChosen: the user has set Auto-connect on startup. Until then
+	// the active subscription's X-Auto-Connect sets its default (App.tsx). A
+	// value of true can only come from the user, so it counts as chosen.
+	AutoConnectChosen *bool `json:"autoConnectChosen,omitempty"`
 }
 
 // IsSet reports whether the section has ever been written (migration marker).
@@ -538,7 +542,8 @@ func (u UISettings) normalized() UISettings {
 	sm := u.IsStartMinimized()
 	ac := u.IsAutoConnectOnStartup()
 	ct := u.IsCloseToTray()
-	return UISettings{StartMinimized: &sm, AutoConnectOnStartup: &ac, CloseToTray: &ct}
+	chosen := ac || u.AutoConnectChosen != nil && *u.AutoConnectChosen
+	return UISettings{StartMinimized: &sm, AutoConnectOnStartup: &ac, CloseToTray: &ct, AutoConnectChosen: &chosen}
 }
 
 // SetUISettings is the Wails-exposed setter for the startup / window toggles.

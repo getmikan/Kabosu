@@ -48,7 +48,25 @@ func (a *App) refreshProfileSubscription(profileID string, reconnectActive bool)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 	defer cancel()
-	peek, peekErr := peekSubscription(ctx, target.URL)
+	subURL := target.URL
+	peek, peekErr := peekSubscription(ctx, subURL)
+	// movedTo is the address the profile moves to once this refresh has
+	// fetched from it, headers and body (subscription_move.go).
+	movedTo := ""
+	if peekErr != nil && subscriptionFallbackWorthy(peek) {
+		if spare := subscriptionFallbackOf(target); spare != "" {
+			spareCtx, spareCancel := context.WithTimeout(context.Background(), 35*time.Second)
+			sparePeek, spareErr := peekSubscription(spareCtx, spare)
+			spareCancel()
+			fields := map[string]any{"profile": profileID, "host": hostFromSubscriptionURL(spare)}
+			if spareErr != nil {
+				traceEvent("subscription.fallback", "fail", 0, fields)
+			} else {
+				traceEvent("subscription.fallback", "ok", 0, fields)
+				peek, peekErr, subURL, movedTo = sparePeek, nil, spare, spare
+			}
+		}
+	}
 
 	// Also refresh the on-disk subscription body cache. Connect reads from
 	// this cache synchronously (cache-first policy in
@@ -68,12 +86,42 @@ func (a *App) refreshProfileSubscription(profileID string, reconnectActive bool)
 		bodyErr = derr
 	} else {
 		dataDir := filepath.Join(root, "runtime", profileID)
-		bodyCtx, bodyCancel := context.WithTimeout(context.Background(), 40*time.Second)
-		bodyErr = runSubscriptionFetchOnce(bodyCtx, dataDir, target.URL, target.AgeSecretKey)
-		bodyCancel()
+		bodyDone := false
+		// The operator moved the subscription: switch only once the new
+		// address gave both answers, else keep the current one this time.
+		if moveTo := subscriptionMoveOf(peek, subURL); moveTo != "" {
+			moveCtx, moveCancel := context.WithTimeout(context.Background(), 75*time.Second)
+			movePeek, moveErr := peekSubscription(moveCtx, moveTo)
+			if moveErr == nil {
+				moveErr = runSubscriptionFetchOnce(moveCtx, dataDir, moveTo, target.AgeSecretKey)
+			}
+			moveCancel()
+			fields := map[string]any{"profile": profileID, "host": hostFromSubscriptionURL(moveTo)}
+			if moveErr != nil {
+				traceEvent("subscription.move", "fail", 0, fields)
+			} else {
+				traceEvent("subscription.move", "ok", 0, fields)
+				peek, subURL, movedTo, bodyDone = movePeek, moveTo, moveTo, true
+			}
+		}
+		if !bodyDone {
+			bodyCtx, bodyCancel := context.WithTimeout(context.Background(), 40*time.Second)
+			bodyErr = runSubscriptionFetchOnce(bodyCtx, dataDir, subURL, target.AgeSecretKey)
+			bodyCancel()
+		}
+	}
+	if bodyErr != nil {
+		// A spare address whose body failed is not where the profile goes.
+		movedTo = ""
 	}
 
 	now := time.Now().Unix()
+	var moved *subscriptionMovedEvent
+	defer func() {
+		if moved != nil {
+			a.emitSubscriptionMoved(*moved)
+		}
+	}()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	found = false
@@ -106,6 +154,11 @@ func (a *App) refreshProfileSubscription(profileID string, reconnectActive bool)
 				a.profiles[i].AutoUpdateEnabled = true
 				a.profiles[i].AutoUpdateIntervalMinutes = defaultProfileAutoUpdateMinutes
 			}
+		}
+		// The user may have edited the link meanwhile: their edit wins.
+		if movedTo != "" && a.profiles[i].URL == target.URL {
+			a.profiles[i].URL = movedTo
+			moved = &subscriptionMovedEvent{Name: a.profiles[i].Name, Host: hostFromSubscriptionURL(movedTo)}
 		}
 		applyProfileUpdateOutcomeLocked(&a.profiles[i], now, bodyErr)
 		activeAndConnected =

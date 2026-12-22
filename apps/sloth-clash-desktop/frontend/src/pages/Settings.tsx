@@ -407,6 +407,7 @@ export function SettingsPage({
   onSetLang,
   onSetSetting,
   onSetUiPref,
+  autoConnectFromProvider,
   onSetLaunchOnStartup,
   onInstallService,
   serviceInfo,
@@ -477,6 +478,9 @@ export function SettingsPage({
     key: 'startMinimized' | 'autoConnectOnStartup' | 'closeToTray',
     value: boolean,
   ) => void
+  // Auto-connect on startup shows the subscription's X-Auto-Connect default:
+  // the user has not set it yet.
+  autoConnectFromProvider?: boolean
   onSetLaunchOnStartup: (next: boolean) => void
   onInstallService: () => void
   serviceInfo: main.ServiceRuntimeInfo | null
@@ -579,6 +583,11 @@ export function SettingsPage({
                 />
                 <SwitchRow
                   label={t('settings.autoConnectOnStartup')}
+                  description={
+                    autoConnectFromProvider
+                      ? t('settings.autoConnectFromProvider')
+                      : undefined
+                  }
                   checked={settings.autoConnectOnStartup}
                   onChange={(v) => onSetUiPref('autoConnectOnStartup', v)}
                 />

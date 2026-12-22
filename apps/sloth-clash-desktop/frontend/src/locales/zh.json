@@ -236,6 +236,7 @@
     "startMinimized": "启动时最小化",
     "launchOnStartup": "开机启动",
     "autoConnectOnStartup": "启动时自动连接",
+    "autoConnectFromProvider": "由订阅服务商设定，直到您更改为止。",
     "closeToTray": "关闭到托盘（否则退出）",
     "connection": "连接",
     "smartDns": "智能 DNS 回退",
@@ -957,6 +958,7 @@
     },
     "toasts": {
       "profileAddedFromLink": "已通过链接添加配置“{{name}}”。",
+      "subscriptionMoved": "{{name}}：服务商已将订阅迁移到 {{host}}。",
       "subAddedFromLink": "已通过链接添加订阅。",
       "subAddFromLinkFailed": "无法通过链接添加订阅。",
       "coreRestarting": "内核已退出 — 正在自动重启...",

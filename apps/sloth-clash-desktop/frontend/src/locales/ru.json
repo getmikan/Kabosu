@@ -257,6 +257,7 @@
     "startMinimized": "Запуск свёрнутым",
     "launchOnStartup": "Автозапуск",
     "autoConnectOnStartup": "Авто-подключение при запуске",
+    "autoConnectFromProvider": "Задано провайдером подписки, пока вы его не измените.",
     "closeToTray": "Закрывать в трей (иначе выход)",
     "connection": "Подключение",
     "smartDns": "Умный DNS fallback",
@@ -987,6 +988,7 @@
     },
     "toasts": {
       "profileAddedFromLink": "Профиль «{{name}}» добавлен по ссылке.",
+      "subscriptionMoved": "{{name}}: провайдер перенёс подписку на {{host}}.",
       "subAddedFromLink": "Подписка добавлена по ссылке.",
       "subAddFromLinkFailed": "Не удалось добавить подписку по ссылке.",
       "coreRestarting": "Ядро завершилось — авто-перезапуск...",
