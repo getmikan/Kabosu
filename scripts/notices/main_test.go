@@ -176,6 +176,8 @@ func TestRunWithoutLicense(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(dir, "dep", "licenses")); err != nil {
 		t.Fatal(err)
 	}
+	// A NOTICE is not a license: the module still has none.
+	write(t, filepath.Join(dir, "dep", "NOTICE"), "dep includes code by Someone\n")
 	err := run(context.Background(), options{dir: dir, exclude: "example.com/own", out: filepath.Join(t.TempDir(), "n.txt")})
 	if err == nil || !strings.Contains(err.Error(), "no license file in:\n  example.com/dep v0.0.0") {
 		t.Fatalf("err = %v, want a module without a license file", err)

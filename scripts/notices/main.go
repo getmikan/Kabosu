@@ -20,7 +20,7 @@
 //
 // A module that ships no license file stops the run, so that a new
 // dependency without one is noticed before a release goes out without its
-// terms.
+// terms. A NOTICE file is passed on but does not count: it is not a license.
 //
 // Usage:
 //
@@ -41,6 +41,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -186,7 +187,7 @@ func withLicenses(mods map[string]*module) ([]*module, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", m.Path, err)
 		}
-		if len(files) == 0 {
+		if !hasLicense(files) {
 			missing = append(missing, m.heading())
 			continue
 		}
@@ -407,6 +408,21 @@ var licenseDir = regexp.MustCompile(`(?i)^licen[cs]es?$`)
 
 func isLicenseFile(name string) bool {
 	return licenseName.MatchString(name) && !codeExt[strings.ToLower(filepath.Ext(name))]
+}
+
+// noticeName matches NOTICE files. Apache-2.0 asks for them to go with every
+// copy, but they credit authors and do not grant the terms, so they alone
+// are not a module's license.
+var noticeName = regexp.MustCompile(`(?i)^notice(?:[-_. ].*)?$`)
+
+// hasLicense reports whether files hold a license, not only notices.
+func hasLicense(files []licenseFile) bool {
+	for _, f := range files {
+		if !noticeName.MatchString(path.Base(f.rel)) {
+			return true
+		}
+	}
+	return false
 }
 
 type licenseFile struct {
