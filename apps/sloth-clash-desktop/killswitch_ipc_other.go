@@ -13,3 +13,7 @@ func ipcSlothKillSwitchEnable(_ context.Context, _ killSwitchRequest) (killSwitc
 func ipcSlothKillSwitchDisable(_ context.Context) (killSwitchStatus, error) {
 	return killSwitchStatus{}, errKillSwitchUnsupported
 }
+
+func ipcSlothKillSwitchStatus(_ context.Context) (killSwitchStatus, error) {
+	return killSwitchStatus{}, errKillSwitchUnsupported
+}
