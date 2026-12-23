@@ -11,6 +11,13 @@
 // the module's. A module that is not in the module cache yet is downloaded
 // by go list, as a build would download it.
 //
+// The program's own modules (the main module and those given with -exclude)
+// are not listed, but a directory inside them that has license or notice
+// files of its own next to its code, as code copied from another project
+// has, is: those are terms the program's binaries have to carry too. A
+// licenses directory there is the program's own business (the texts of
+// assets it handles itself, say) and is left alone.
+//
 // A module that ships no license file stops the run, so that a new
 // dependency without one is noticed before a release goes out without its
 // terms.
@@ -80,11 +87,15 @@ func run(ctx context.Context, o options) error {
 		}
 		platforms = []string{host[0] + "/" + host[1]}
 	}
-	mods, err := collect(ctx, o, platforms)
+	mods, own, err := collect(ctx, o, platforms)
 	if err != nil {
 		return err
 	}
 	list, err := withLicenses(mods)
+	if err != nil {
+		return err
+	}
+	inner, err := innerLicenses(own, subject(o.name))
 	if err != nil {
 		return err
 	}
@@ -97,7 +108,7 @@ func run(ctx context.Context, o options) error {
 		return fmt.Errorf("the license of Go: %w", err)
 	}
 	var b bytes.Buffer
-	writeNotices(&b, o.name, normalize(goLicense), list)
+	writeNotices(&b, o.name, normalize(goLicense), list, inner)
 	if o.out == "" {
 		_, err = os.Stdout.Write(b.Bytes())
 		return err
@@ -119,30 +130,35 @@ func split(s string) []string {
 }
 
 // collect lists the packages of every platform and returns the modules
-// they come from, by path, with the directories of the packages used.
-func collect(ctx context.Context, o options, platforms []string) (map[string]*module, error) {
+// they come from, by path, with the directories of the packages used: the
+// third-party modules, and the program's own.
+func collect(ctx context.Context, o options, platforms []string) (mods, own map[string]*module, err error) {
 	excluded := map[string]bool{}
 	for _, m := range split(o.exclude) {
 		excluded[m] = true
 	}
-	mods := map[string]*module{}
+	mods, own = map[string]*module{}, map[string]*module{}
 	for _, p := range platforms {
 		goos, goarch, ok := strings.Cut(p, "/")
 		if !ok || goos == "" || goarch == "" {
-			return nil, fmt.Errorf("platform %q is not GOOS/GOARCH", p)
+			return nil, nil, fmt.Errorf("platform %q is not GOOS/GOARCH", p)
 		}
 		env := []string{"GOOS=" + goos, "GOARCH=" + goarch, "CGO_ENABLED=" + cgoFor(o.cgo, goos, goarch)}
 		pkgs, err := listDeps(ctx, o.dir, env, o.tags, o.packages)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", p, err)
+			return nil, nil, fmt.Errorf("%s: %w", p, err)
 		}
 		for _, pk := range pkgs {
-			if m := pk.Module; !pk.Standard && m != nil && !m.Main && !excluded[m.Path] {
+			switch m := pk.Module; {
+			case pk.Standard || m == nil:
+			case m.Main || excluded[m.Path]:
+				add(own, m, pk.Dir)
+			default:
 				add(mods, m, pk.Dir)
 			}
 		}
 	}
-	return mods, nil
+	return mods, own, nil
 }
 
 // add records that a package in dir of module m is used.
@@ -185,6 +201,59 @@ func withLicenses(mods map[string]*module) ([]*module, error) {
 	return list, nil
 }
 
+// innerLicenses returns, for the program's own modules, the directories
+// below a module's root that have license or notice files in them and that
+// a package used is in or under, each as an entry of its own named by its
+// import path, sorted by it. The files of a module's root are the program's
+// own terms and are left out.
+func innerLicenses(own map[string]*module, program string) ([]*module, error) {
+	var list []*module
+	for _, m := range own {
+		dirs, err := innerDirs(m, program)
+		if err != nil {
+			return nil, err
+		}
+		list = append(list, dirs...)
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].Path < list[j].Path })
+	return list, nil
+}
+
+// innerDirs returns the entries of innerLicenses for one module.
+func innerDirs(m *module, program string) ([]*module, error) {
+	if m.Dir == "" {
+		return nil, fmt.Errorf("%s: the module has no directory", m.Path)
+	}
+	root := filepath.Clean(m.Dir)
+	var list []*module
+	for _, d := range searchDirs(root, m.pkgDirs) {
+		if d == root {
+			continue
+		}
+		files, err := readLicenses(d, d, false)
+		if err != nil {
+			return nil, err
+		}
+		if len(files) == 0 {
+			continue
+		}
+		rel, err := filepath.Rel(root, d)
+		if err != nil {
+			return nil, err
+		}
+		list = append(list, &module{Path: m.Path + "/" + filepath.ToSlash(rel), inside: program, files: files})
+	}
+	return list, nil
+}
+
+// subject is how the text names the program.
+func subject(name string) string {
+	if name == "" {
+		return "this program"
+	}
+	return name
+}
+
 // cgoFor is CGO_ENABLED for a platform: the -cgo value when it is 0 or 1,
 // else 1 for the GOOS or GOOS/GOARCH values it lists and 0 for the rest.
 func cgoFor(spec, goos, goarch string) string {
@@ -209,11 +278,15 @@ type module struct {
 
 	pkgDirs map[string]bool
 	files   []licenseFile
+	inside  string // for a directory of the program's own source: the program
 }
 
 // heading names the module as go.mod requires it, and what it is built from
 // when go.mod replaces it.
 func (m *module) heading() string {
+	if m.inside != "" {
+		return m.Path + ", in the source of " + m.inside
+	}
 	s := m.Path
 	if m.Version != "" {
 		s += " " + m.Version
@@ -352,19 +425,11 @@ func licenseFiles(root string, pkgDirs map[string]bool) ([]licenseFile, error) {
 	root = filepath.Clean(root)
 	var files []licenseFile
 	for _, d := range searchDirs(root, pkgDirs) {
-		paths, err := licensePaths(d)
+		f, err := readLicenses(root, d, true)
 		if err != nil {
 			return nil, err
 		}
-		for _, p := range paths {
-			f, err := readLicense(root, p)
-			if err != nil {
-				return nil, err
-			}
-			if f.text != "" {
-				files = append(files, f)
-			}
-		}
+		files = append(files, f...)
 	}
 	sort.Slice(files, func(i, j int) bool {
 		di, dj := strings.Count(files[i].rel, "/"), strings.Count(files[j].rel, "/")
@@ -398,9 +463,9 @@ func searchDirs(root string, pkgDirs map[string]bool) []string {
 	return list
 }
 
-// licensePaths lists the license files in dir and in a licenses directory
-// in it.
-func licensePaths(dir string) ([]string, error) {
+// licensePaths lists the license files in dir and, with licensesDir, in a
+// licenses directory in it.
+func licensePaths(dir string, licensesDir bool) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
@@ -411,7 +476,7 @@ func licensePaths(dir string) ([]string, error) {
 		switch {
 		case e.Type().IsRegular() && isLicenseFile(e.Name()):
 			paths = append(paths, p)
-		case e.IsDir() && licenseDir.MatchString(e.Name()):
+		case licensesDir && e.IsDir() && licenseDir.MatchString(e.Name()):
 			inner, err := os.ReadDir(p)
 			if err != nil {
 				return nil, err
@@ -424,6 +489,26 @@ func licensePaths(dir string) ([]string, error) {
 		}
 	}
 	return paths, nil
+}
+
+// readLicenses reads the license files of dir that licensePaths lists,
+// named by their paths relative to root, and leaves out empty ones.
+func readLicenses(root, dir string, licensesDir bool) ([]licenseFile, error) {
+	paths, err := licensePaths(dir, licensesDir)
+	if err != nil {
+		return nil, err
+	}
+	var files []licenseFile
+	for _, p := range paths {
+		f, err := readLicense(root, p)
+		if err != nil {
+			return nil, err
+		}
+		if f.text != "" {
+			files = append(files, f)
+		}
+	}
+	return files, nil
 }
 
 func readLicense(root, path string) (licenseFile, error) {
@@ -482,7 +567,8 @@ func groupModules(mods []*module) []*group {
 
 const rule = "================================================================================"
 
-func writeNotices(w io.Writer, name, goLicense string, mods []*module) {
+func writeNotices(w io.Writer, name, goLicense string, mods, inner []*module) {
+	program := subject(name)
 	if name == "" {
 		name = "This program"
 	}
@@ -496,9 +582,16 @@ func writeNotices(w io.Writer, name, goLicense string, mods []*module) {
 	for _, m := range mods {
 		fmt.Fprintln(w, m.heading())
 	}
+	if len(inner) > 0 {
+		fmt.Fprintf(w, "\nThese directories of the source of %s come with license or notice\n"+
+			"files of their own, which follow too:\n\n", program)
+		for _, m := range inner {
+			fmt.Fprintln(w, m.Path)
+		}
+	}
 
 	fmt.Fprintf(w, "\n\n%s\nGo standard library and runtime\n%s\n\n%s\n", rule, rule, goLicense)
-	for _, g := range groupModules(mods) {
+	for _, g := range groupModules(append(append([]*module(nil), mods...), inner...)) {
 		fmt.Fprintf(w, "\n\n%s\n", rule)
 		for _, m := range g.mods {
 			fmt.Fprintln(w, m.heading())
