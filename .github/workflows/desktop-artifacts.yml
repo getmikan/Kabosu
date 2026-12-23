@@ -40,8 +40,48 @@ jobs:
   core:
     uses: ./.github/workflows/core-build.yml
 
+  # Every build bundles the kabosu-service of its target's release (prebuild), which the
+  # service's Release CI rebuilds in place: an app built with a service older than its
+  # expectedSlothServiceVersion asks for a reinstall that brings back the same service.
+  # These two jobs fail until the releases hold that version (scripts/service-release.mjs).
+  service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # The targets whose release the builds below bundle: prebuild takes the runner's,
+      # and both Windows builds run on an x64 runner.
+      - name: The Windows and Linux service releases hold the version the app expects
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/service-release.mjs
+          x86_64-pc-windows-msvc x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
+
+  # The service's Mac jobs can wait hours for a runner, so its Mac releases can still hold
+  # the older service when Windows and Linux have the new one. Then the Mac jobs do not run
+  # and the release goes out with Windows and Linux; macos-retry.yml re-runs this job, and
+  # with it the Mac jobs and release-macos, once both Mac releases hold the version.
+  mac-service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: The Mac service releases hold the version the app expects
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/service-release.mjs aarch64-apple-darwin x86_64-apple-darwin
+
   windows-amd64:
-    needs: core
+    needs: [core, service]
     runs-on: windows-latest
     env:
       SLOTH_CORE_DIR: core-dist
@@ -151,7 +191,7 @@ jobs:
           path: dist/Kabosu-windows-amd64-installer.exe
 
   windows-arm64:
-    needs: core
+    needs: [core, service]
     runs-on: windows-latest
     env:
       SLOTH_CORE_DIR: core-dist
@@ -263,7 +303,7 @@ jobs:
           path: dist/Kabosu-windows-arm64-installer.exe
 
   darwin-arm64:
-    needs: core
+    needs: [core, mac-service]
     # Built on an Intel Mac for arm64: GitHub's arm64 macOS runners were not to be had for days
     # (the job was cancelled, "not acquired by Runner of type hosted"). The target names the core
     # and the service prebuild bundles, and the DMG; the check below holds every binary of the
@@ -332,7 +372,7 @@ jobs:
           path: dist/*.dmg
 
   darwin-amd64:
-    needs: core
+    needs: [core, mac-service]
     runs-on: macos-15-intel
     env:
       SLOTH_CORE_DIR: core-dist
@@ -402,7 +442,7 @@ jobs:
           - arch: arm64
             runner: ubuntu-24.04-arm
             aitool: aarch64
-    needs: core
+    needs: [core, service]
     runs-on: ${{ matrix.runner }}
     # Built inside Ubuntu 22.04: the AppImage bundles GTK and WebKitGTK from
     # this image, so the oldest glibc the binary (and the deb/rpm) needs on a

@@ -157,6 +157,12 @@ async function main() {
     repoRoot,
   )
   await step(
+    'Service release check',
+    pnpmBin,
+    ['run', 'test:service-release'],
+    repoRoot,
+  )
+  await step(
     'Third-party notices tool tests',
     goBin,
     ['test', '-count=1', './...'],

@@ -82,6 +82,19 @@ from a key that `app_update_verify.go` does not trust.
    the run ends, and hourly for 3 days, up to 24 attempts); **Re-run failed
    jobs** on the run does the same by hand. Only the Mac jobs and
    `release-macos` run again.
+
+   Every build bundles the kabosu-service of its target's release, so the
+   `service` and `mac-service` jobs first check that those releases hold at
+   least `expectedSlothServiceVersion` (`scripts/service-release.mjs`). The
+   version is the one at the commit of the service's Release CI run that
+   uploaded them, and the files must still be the ones that run uploaded.
+   Otherwise the app would ask for a service reinstall that brings back the
+   same older service. When `service` fails, nothing is built for Windows and
+   Linux and nothing is published: re-run it once the service's Release CI has
+   uploaded them. The service's own Mac jobs wait for runners too, so its Mac
+   releases can lag behind. Then only `mac-service` fails: Windows and Linux
+   are published, and `macos-retry.yml` re-runs `mac-service` and the Mac jobs
+   once both Mac releases hold the version. Waiting for them takes no attempt.
 3. A tag with a suffix (`vX.Y.Z-beta.N`) makes a **prerelease**: signed the same
    way, but it only reaches the beta channel. The stable channel queries
    `releases/latest`, which GitHub excludes prereleases from.
