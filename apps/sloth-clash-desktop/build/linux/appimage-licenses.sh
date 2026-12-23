@@ -25,10 +25,10 @@ LICENSES="$APPDIR/usr/share/licenses/kabosu"
 mkdir -p "$LICENSES"
 cp -a "$FROM/." "$LICENSES/"
 
-# Every bundled file but Kabosu's own: the binary, AppRun and its hooks, the desktop file,
-# icon and metainfo.
+# Every bundled file but Kabosu's own: the binary, AppRun (AppRun.wrapped once linuxdeploy
+# has put its hook runner in front of it) and its hooks, the desktop file, icon and metainfo.
 mapfile -d '' FILES < <(find "$APPDIR" -type f \
-  ! -path "$APPDIR/AppRun" ! -path "$APPDIR/apprun-hooks/*" \
+  ! -path "$APPDIR/AppRun" ! -path "$APPDIR/AppRun.wrapped" ! -path "$APPDIR/apprun-hooks/*" \
   ! -path "$APPDIR/usr/bin/kabosu-desktop" ! -path "$APPDIR/usr/share/licenses/*" \
   ! -path "$APPDIR/usr/share/applications/kabosu.desktop" \
   ! -path "$APPDIR/usr/share/icons/hicolor/512x512/apps/kabosu.png" \
@@ -40,15 +40,31 @@ owners() {
     sed -n 's/^\(.*\): \(\/.*\)$/\1\t\2/p'
 }
 
-# The package of each file: the same path outside the AppDir (WebKit's helpers, the GTK
-# modules and schemas linuxdeploy-plugin-gtk copied), else, for a library linuxdeploy put
-# in usr/lib, the library of that name in this architecture's library directories.
+# The package of each file: the same path outside the AppDir (WebKit's helpers, the GIO
+# module and the schemas linuxdeploy-plugin-gtk copied), else the same path in this
+# architecture's library directory for what that plugin copied from there into usr/lib
+# without the directory's triplet (/usr/lib/<triplet>/gtk-3.0/... is usr/lib/gtk-3.0/...:
+# the GTK modules, the pixbuf loaders and the typelibs), else, for a library linuxdeploy
+# put in usr/lib, the library of that name in this architecture's library directories.
 declare -A OWNER=()
 HOSTPATHS=()
 for f in "${FILES[@]}"; do HOSTPATHS+=("${f#"$APPDIR"}"); done
 while IFS=$'\t' read -r pkgs path; do
   OWNER["$path"]="$pkgs"
 done < <(owners "${HOSTPATHS[@]}")
+MOVED=()
+for host in "${HOSTPATHS[@]}"; do
+  [ -n "${OWNER[$host]:-}" ] && continue
+  case "$host" in /usr/lib/*/*) ;; *) continue ;; esac
+  MOVED+=("/usr/lib/$LIBDIR/${host#/usr/lib/}" "/lib/$LIBDIR/${host#/usr/lib/}")
+done
+if [ "${#MOVED[@]}" -gt 0 ]; then
+  while IFS=$'\t' read -r pkgs path; do
+    rel="${path#/usr/lib/"$LIBDIR"/}"
+    rel="${rel#/lib/"$LIBDIR"/}"
+    OWNER["/usr/lib/$rel"]="${OWNER["/usr/lib/$rel"]:+${OWNER["/usr/lib/$rel"]}, }$pkgs"
+  done < <(owners "${MOVED[@]}")
+fi
 declare -A BY_NAME=()
 PATTERNS=()
 for f in "${FILES[@]}"; do
