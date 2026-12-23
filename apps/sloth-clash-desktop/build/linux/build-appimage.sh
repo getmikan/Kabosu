@@ -71,11 +71,17 @@ mapfile -t EMBEDDED < <(webkit_paths "$HOST_WEBKIT")
 echo "Paths compiled into libwebkit2gtk-4.1.so.0:"; printf '  %s\n' "${EMBEDDED[@]}"
 declare -A COPIED=()
 for p in "${EMBEDDED[@]}"; do
-  d="$p"; [ -d "$d" ] || d="$(dirname "$p")"
+  d="${p%/}"; [ -d "$d" ] || d="$(dirname "$d")"
   [ -d "$d" ] || { echo "  (skip $p — not present on this host)"; continue; }
-  [ -n "${COPIED[$d]:-}" ] && continue
-  mkdir -p "$APPDIR$(dirname "$d")"
-  cp -a "$d" "$APPDIR$d"
+  # The injected bundle's directory lies inside the helper directory: it is copied
+  # with it, and copying it again would put a second copy inside the first.
+  inside=""
+  for c in "${!COPIED[@]}"; do
+    case "$d/" in "$c"/*) inside="$c" ;; esac
+  done
+  [ -n "$inside" ] && { echo "  ($d is copied with $inside)"; continue; }
+  mkdir -p "$APPDIR$d"
+  cp -a "$d/." "$APPDIR$d/"
   COPIED[$d]=1
   echo "  copied $d"
 done
