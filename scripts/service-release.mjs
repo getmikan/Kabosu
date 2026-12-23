@@ -5,7 +5,9 @@
  * release's files (scripts/prebuild.mjs). Only the newest Release CI run uploads: a new
  * run cancels the older ones, and a job of a run that is no longer the newest skips its
  * upload. So a target's files come from the newest run whose job for that target ran its
- * "Release" step, built at that run's commit.
+ * "Release" step, built at that run's commit. The files prebuild takes from the release
+ * must also have been uploaded while that job ran: a run from before that guard, re-run
+ * by hand, could still put older files over them.
  *
  *   node scripts/service-release.mjs [--minimum X.Y.Z | --app-ref <commit>] <target>...
  *
@@ -28,6 +30,9 @@ const ROOT = path.resolve(path.dirname(SELF), '..')
 const SERVICE_INFO = 'apps/sloth-clash-desktop/service_info.go'
 const SERVICE_REPO = 'getmikan/kabosu-service'
 const API = 'https://api.github.com'
+// How far a file's upload time may fall outside its job's run: the clocks of a
+// job and of the release assets are GitHub's, but kept to the second.
+const SLACK_MS = 60_000
 
 /** Compares dotted numeric versions as the app does (service_info.go
  * compareServiceVersions): a pre-release or build suffix is ignored. */
@@ -79,9 +84,9 @@ export function uploaded(job) {
 /**
  * Where the files of target's release come from. runs: the Release CI runs, newest
  * first; jobsOf(run): the latest attempt of each of its jobs. Returns { state:
- * 'uploaded', run } for the run whose files they are, { state: 'building', run } when
- * the newest run has not finished that target yet (its files are about to change), or
- * { state: 'none' } when no run listed uploaded it.
+ * 'uploaded', run, job } for the run and job whose files they are, { state:
+ * 'building', run } when the newest run has not finished that target yet (its files
+ * are about to change), or { state: 'none' } when no run listed uploaded it.
  */
 export async function provenance(runs, jobsOf, target) {
   for (const [i, run] of runs.entries()) {
@@ -92,14 +97,41 @@ export async function provenance(runs, jobsOf, target) {
       if (i === 0) return { state: 'building', run }
       continue
     }
-    if (uploaded(job)) return { state: 'uploaded', run }
+    if (uploaded(job)) return { state: 'uploaded', run, job }
   }
   return { state: 'none' }
 }
 
+/** The files of a target's release that prebuild bundles (scripts/prebuild.mjs). */
+export function bundledFiles(target) {
+  const ext = target.includes('-windows-') ? '.exe' : ''
+  return [
+    `sloth-clash-service${ext}`,
+    `sloth-clash-service-install${ext}`,
+    `sloth-clash-service-uninstall${ext}`,
+    'THIRD-PARTY-NOTICES.txt',
+  ]
+}
+
+/** What is wrong with the bundled files of a release that job uploaded: one is
+ * missing, or was not uploaded while the job ran. '' when nothing is. */
+export function filesProblem(target, job, assets) {
+  const from = Date.parse(job.started_at) - SLACK_MS
+  const to = Date.parse(job.completed_at) + SLACK_MS
+  for (const name of bundledFiles(target)) {
+    const asset = assets.find((a) => a.name === name)
+    if (!asset) return `its release has no ${name}`
+    const at = Date.parse(asset.updated_at)
+    if (!(at >= from && at <= to))
+      return `${name} is from ${asset.updated_at}, not from that upload (${job.started_at} to ${job.completed_at})`
+  }
+  return ''
+}
+
 /**
  * Checks every target against minimum. versionAt(run) is the service version at the
- * run's commit. Returns one result per target: { target, ok, line }.
+ * run's commit; assetsOf(target) the files of the target's release. Returns one result
+ * per target: { target, ok, line }.
  */
 export async function checkTargets({
   targets,
@@ -107,6 +139,7 @@ export async function checkTargets({
   runs,
   jobsOf,
   versionAt,
+  assetsOf,
 }) {
   const results = []
   for (const target of targets) {
@@ -130,12 +163,17 @@ export async function checkTargets({
       continue
     }
     const version = await versionAt(p.run)
-    const ok = compareVersions(version, minimum) >= 0
-    results.push({
-      target,
-      ok,
-      line: `${target}: ${version} from ${run}${ok ? '' : `, older than ${minimum}`}`,
-    })
+    let line = `${target}: ${version} from ${run}`
+    let ok = compareVersions(version, minimum) >= 0
+    if (!ok) line += `, older than ${minimum}`
+    else {
+      const problem = filesProblem(target, p.job, await assetsOf(target))
+      if (problem) {
+        ok = false
+        line += `, but ${problem}`
+      }
+    }
+    results.push({ target, ok, line })
   }
   return results
 }
@@ -201,12 +239,15 @@ async function main(argv) {
   }
   const versionAt = async (run) =>
     cargoVersion(await fileAt(SERVICE_REPO, 'Cargo.toml', run.head_sha))
+  const assetsOf = async (target) =>
+    (await github(`repos/${SERVICE_REPO}/releases/tags/${target}`)).assets
   const results = await checkTargets({
     targets,
     minimum,
     runs,
     jobsOf,
     versionAt,
+    assetsOf,
   })
   console.log(`kabosu-service ${minimum} or later wanted`)
   for (const r of results) console.log(`${r.ok ? 'ok ' : 'not'} ${r.line}`)

@@ -85,7 +85,9 @@ from a key that `app_update_verify.go` does not trust.
 
    Every build bundles the kabosu-service of its target's release, so the
    `service` and `mac-service` jobs first check that those releases hold at
-   least `expectedSlothServiceVersion` (`scripts/service-release.mjs`).
+   least `expectedSlothServiceVersion` (`scripts/service-release.mjs`). The
+   version is the one at the commit of the service's Release CI run that
+   uploaded them, and the files must still be the ones that run uploaded.
    Otherwise the app would ask for a service reinstall that brings back the
    same older service. When `service` fails, nothing is built for Windows and
    Linux and nothing is published: re-run it once the service's Release CI has

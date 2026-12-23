@@ -5,10 +5,12 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import {
+  bundledFiles,
   cargoVersion,
   checkTargets,
   compareVersions,
   expectedServiceVersion,
+  filesProblem,
   jobFor,
   provenance,
 } from '../scripts/service-release.mjs'
@@ -16,6 +18,8 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ARM = 'aarch64-apple-darwin'
 const INTEL = 'x86_64-apple-darwin'
+const START = '2026-12-23T14:33:47Z'
+const END = '2026-12-23T14:36:14Z'
 
 const run = (id, sha) => ({ id, head_sha: sha.padEnd(40, '0') })
 const steps = (release) => [
@@ -31,9 +35,14 @@ const macJob = (target, status, conclusion, release = 'success') => ({
       : `release-update (macos-15-intel, ${target}, x86_64)`,
   status,
   conclusion,
+  started_at: START,
+  completed_at: status === 'completed' ? END : null,
   steps:
     status === 'completed' && conclusion === 'success' ? steps(release) : [],
 })
+// The files of a release, uploaded at the given time.
+const files = (target, at = '2026-12-23T14:36:09Z') =>
+  bundledFiles(target).map((name) => ({ name, updated_at: at }))
 
 test('the app source and Cargo.toml give their versions', () => {
   const source = fs.readFileSync(
@@ -104,6 +113,7 @@ test('the files come from the newest run that uploaded them', async () => {
   assert.deepEqual(await provenance(runs, jobsOf, ARM), {
     state: 'uploaded',
     run: runs[2],
+    job: jobs[1][1],
   })
 
   // A run that was not the newest when it got to its upload skipped it.
@@ -116,6 +126,7 @@ test('the files come from the newest run that uploaded them', async () => {
   assert.deepEqual(await provenance(runs, jobsOf, ARM), {
     state: 'uploaded',
     run: runs[0],
+    job: jobs[3][0],
   })
 })
 
@@ -126,6 +137,7 @@ test('every target must hold the minimum version', async () => {
     8: [macJob(INTEL, 'completed', 'success')],
   }
   const versions = { 9: '2.8.0', 8: '2.7.0' }
+  const assets = { [ARM]: files(ARM), [INTEL]: files(INTEL) }
   const check = (minimum, targets = [ARM, INTEL]) =>
     checkTargets({
       targets,
@@ -133,6 +145,7 @@ test('every target must hold the minimum version', async () => {
       runs,
       jobsOf: async (r) => jobs[r.id],
       versionAt: async (r) => versions[r.id],
+      assetsOf: async (target) => assets[target],
     })
 
   assert.deepEqual(await check('2.8.0'), [
@@ -163,4 +176,54 @@ test('every target must hold the minimum version', async () => {
     ok: false,
     line: `${INTEL}: none of the last 2 Release CI runs uploaded it`,
   })
+})
+
+test('the bundled files must come from the upload that is credited', async () => {
+  const job = macJob(ARM, 'completed', 'success')
+  assert.deepEqual(bundledFiles('x86_64-pc-windows-msvc'), [
+    'sloth-clash-service.exe',
+    'sloth-clash-service-install.exe',
+    'sloth-clash-service-uninstall.exe',
+    'THIRD-PARTY-NOTICES.txt',
+  ])
+  assert.equal(filesProblem(ARM, job, files(ARM)), '')
+  // Within a minute of the job's start or end still counts.
+  assert.equal(filesProblem(ARM, job, files(ARM, '2026-12-23T14:37:14Z')), '')
+  assert.equal(filesProblem(ARM, job, files(ARM, '2026-12-23T14:32:47Z')), '')
+
+  // An old run re-run by hand put its files over the newest run's.
+  assert.equal(
+    filesProblem(ARM, job, files(ARM, '2026-12-24T09:00:00Z')),
+    `sloth-clash-service is from 2026-12-24T09:00:00Z, not from that upload (${START} to ${END})`,
+  )
+  // The files of October that the newest run never replaced.
+  const old = files(ARM, '2026-10-29T07:20:22Z')
+  assert.match(filesProblem(ARM, job, old), /from 2026-10-29T07:20:22Z/)
+  // The October release had no notices.
+  assert.equal(
+    filesProblem(ARM, job, files(ARM).slice(0, 3)),
+    'its release has no THIRD-PARTY-NOTICES.txt',
+  )
+  // A LICENSE or another file the build does not take may be newer.
+  assert.equal(
+    filesProblem(ARM, job, [
+      ...files(ARM),
+      { name: 'LICENSE', updated_at: '2027-01-01T00:00:00Z' },
+    ]),
+    '',
+  )
+
+  const [result] = await checkTargets({
+    targets: [ARM],
+    minimum: '2.8.0',
+    runs: [run(9, 'b8de4d3')],
+    jobsOf: async () => [job],
+    versionAt: async () => '2.8.0',
+    assetsOf: async () => old,
+  })
+  assert.equal(result.ok, false)
+  assert.match(
+    result.line,
+    /^aarch64-apple-darwin: 2\.8\.0 from Release CI run 9 \(b8de4d3\), but sloth-clash-service is from 2026-10-29/,
+  )
 })
