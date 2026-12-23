@@ -4,6 +4,8 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
+import { copyLicenses } from './desktop-licenses.mjs'
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(__dirname, '..')
 const appDir = path.join(repoRoot, 'apps', 'sloth-clash-desktop')
@@ -106,6 +108,10 @@ function main() {
   fs.rmSync(stageDir, { recursive: true, force: true })
   fs.mkdirSync(stageDir, { recursive: true })
   execFileSync('cp', ['-R', appPath, path.join(stageDir, appName)])
+  // LICENSE and the third-party notices go with the app, in its Resources.
+  copyLicenses(
+    path.join(stageDir, appName, 'Contents', 'Resources', 'licenses'),
+  )
 
   const appsLink = path.join(stageDir, 'Applications')
   try {

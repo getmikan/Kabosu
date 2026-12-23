@@ -23,4 +23,5 @@ package() {
   install -Dm755 "$srcdir/kabosu-desktop" "$pkgdir/usr/bin/kabosu-desktop"
   install -Dm644 "$srcdir/kabosu.desktop-@TAG@" "$pkgdir/usr/share/applications/kabosu.desktop"
   install -Dm644 "$srcdir/kabosu-icon-@TAG@.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/kabosu.png"
+  install -Dm644 -t "$pkgdir/usr/share/licenses/kabosu" "$srcdir"/licenses/*
 }

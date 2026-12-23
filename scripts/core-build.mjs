@@ -6,6 +6,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { goNotices } from './desktop-licenses.mjs'
+
 export const ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '..',
@@ -185,6 +187,18 @@ export function buildCore({
       )
       sums.push(`${sha256File(destination)}  ${file}`)
     }
+    // The license and notice files of every module the core is built from, on any pinned
+    // target, and Go's license: they go with the app (scripts/desktop-licenses.mjs). Every
+    // target's build writes the same file.
+    log('==> third-party notices')
+    goNotices({
+      dir: src,
+      name: 'Citrus',
+      out: path.join(out, 'THIRD-PARTY-NOTICES.txt'),
+      platforms: Object.keys(m.assets).map((t) => t.replace('-', '/')),
+      tags: 'with_gvisor',
+      env,
+    })
     fs.writeFileSync(path.join(out, 'SHA256SUMS'), sums.join('\n') + '\n')
     fs.writeFileSync(
       path.join(out, 'BUILDINFO.txt'),

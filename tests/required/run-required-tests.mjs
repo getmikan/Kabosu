@@ -150,6 +150,18 @@ async function main() {
     ['run', 'test:icons'],
     repoRoot,
   )
+  await step(
+    'Licenses folder regression',
+    pnpmBin,
+    ['run', 'test:licenses'],
+    repoRoot,
+  )
+  await step(
+    'Third-party notices tool tests',
+    goBin,
+    ['test', '-count=1', './...'],
+    path.join(repoRoot, 'scripts', 'notices'),
+  )
   // Regenerate the Wails bindings from the current Go App BEFORE the frontend
   // build so a newly-added App method (e.g. IsBootSettled) is present for tsc.
   // The generated bindings are NOT committed (build artifacts), so a stale
@@ -165,6 +177,13 @@ async function main() {
       ['--dir', 'apps/sloth-clash-desktop/frontend', 'run', 'build'],
       repoRoot,
     )
+    // third-party-notices.ts: the installers and packages carry this file.
+    if (
+      !fs.existsSync(path.join(frontendDir, 'dist', 'THIRD-PARTY-NOTICES.txt'))
+    )
+      throw new Error(
+        'The frontend build wrote no dist/THIRD-PARTY-NOTICES.txt (frontend/third-party-notices.ts)',
+      )
   }
   await step(
     'Config corpus tests',

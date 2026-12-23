@@ -464,6 +464,11 @@ jobs:
       - name: Wails build (linux/${{ matrix.arch }})
         run: pnpm run desktop:build:linux:${{ matrix.arch }}
 
+      # LICENSE and the third-party notices, next to the binary: the archive, the packages
+      # (nfpm.yaml) and the AppImage (build-appimage.sh) carry this folder.
+      - name: Licenses folder
+        run: node scripts/desktop-licenses.mjs apps/sloth-clash-desktop/build/bin/licenses
+
       - name: Pack Linux artifact (preserve executable bits)
         run: |
           mkdir -p dist

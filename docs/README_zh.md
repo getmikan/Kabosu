@@ -78,3 +78,5 @@ pnpm run desktop:packaging
 开发指南见 [CONTRIBUTING.md](../CONTRIBUTING.md)，安全问题请按 [SECURITY.md](../SECURITY.md) 私下报告。
 
 感谢 **Nemu-x 及 Sloth Clash 贡献者**，以及 [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev)、[Clash Verge](https://github.com/zzzgydi/clash-verge)、[Mihomo](https://github.com/MetaCubeX/mihomo) 和 [Wails](https://github.com/wailsapp/wails)。Windows 代码签名由 [SignPath.io](https://about.signpath.io) 免费提供，证书由 [SignPath Foundation](https://signpath.org) 颁发。原始许可和历史记录保留，Kabosu 使用 [GPL-3.0-only](../LICENSE)。
+
+每个安装程序和软件包都带有 `licenses` 文件夹，其中有 Kabosu 的许可证，以及构建它所用组件的许可证和声明文件：应用和 Citrus 内核的 Go 模块、界面的 npm 包、Kabosu 服务的 crate，以及 GeoIP 和 geosite 数据库（[packaging/licenses/README.txt](../packaging/licenses/README.txt)）。在 Windows 上它位于安装目录，在 macOS 上位于 `Kabosu.app/Contents/Resources`，在 Linux 软件包和 AppImage 中位于 `/usr/share/licenses/kabosu`。

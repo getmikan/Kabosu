@@ -24,6 +24,10 @@ contents:
     dst: /usr/share/applications/kabosu.desktop
   - src: apps/sloth-clash-desktop/build/appicon.png
     dst: /usr/share/icons/hicolor/1024x1024/apps/kabosu.png
+  # LICENSE and the third-party notices (scripts/desktop-licenses.mjs puts them there).
+  - src: apps/sloth-clash-desktop/build/bin/licenses
+    dst: /usr/share/licenses/kabosu
+    type: tree
 scripts:
   postinstall: apps/sloth-clash-desktop/build/linux/postinstall.sh
 overrides:
