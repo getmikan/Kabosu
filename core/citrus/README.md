@@ -3,8 +3,9 @@
 Kabosu embeds [Citrus](https://github.com/getmikan/Citrus), pinned to the commit in
 [manifest.json](manifest.json), now a `dev` commit after `v1.0.0-beta.4`: the mihomo
 Alpha `90a5d27b` sync, the Naive inbound fix, the Desync options and probes the
-app's Desync needs (see below) and the browser fingerprints of today
-(getmikan/Citrus#228). A release can be pinned the same way,
+app's Desync needs (see below), the browser fingerprints of today
+(getmikan/Citrus#228) and the limit on TUN UDP sessions (getmikan/Citrus#232).
+A release can be pinned the same way,
 by its tag's commit on `main` (Citrus tags its betas there, and `dev` does not descend
 from them). Either way the version is `dev-` plus the commit prefix, never a tag name:
 it becomes the core's `constant.Version`, which the core sends in its own User-Agent
