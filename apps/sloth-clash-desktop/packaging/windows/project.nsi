@@ -226,6 +226,14 @@ Section "${INFO_PRODUCTNAME}" SecApp
 
     !insertmacro wails.files
 
+    ; Kabosu's LICENSE and the notices of what it is built from, which their
+    ; licenses want to go with every copy (scripts/desktop-licenses.mjs). The
+    ; uninstaller's RMDir /r $INSTDIR removes them.
+    SetOutPath "$INSTDIR\licenses"
+    File "..\..\licenses\*.*"
+    File "/oname=THIRD-PARTY-NOTICES-web.txt" "..\..\..\frontend\dist\THIRD-PARTY-NOTICES.txt"
+    SetOutPath $INSTDIR
+
     ; --- Service core re-pin (upgrade only) --------------------------------
     ; The privileged service only spawns a core whose SHA-256 matches a pin
     ; recorded in its environment (SLOTH_CLASH_CORE_SHA256). A core bump

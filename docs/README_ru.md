@@ -84,3 +84,5 @@ pnpm run desktop:packaging
 Спасибо **Nemu-x и участникам Sloth Clash**, а также проектам [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev), [Clash Verge](https://github.com/zzzgydi/clash-verge), [Mihomo](https://github.com/MetaCubeX/mihomo) и [Wails](https://github.com/wailsapp/wails). Подпись кода для Windows бесплатно предоставляет [SignPath.io](https://about.signpath.io), сертификат — [SignPath Foundation](https://signpath.org).
 
 Исходная лицензия и история проекта сохранены. Лицензия Kabosu — [GPL-3.0-only](../LICENSE).
+
+Каждый установщик и пакет несёт папку `licenses`: лицензию Kabosu и файлы лицензий и уведомлений того, из чего он собран: Go-модулей приложения и ядра Citrus, npm-пакетов интерфейса, крейтов службы Kabosu и баз GeoIP и geosite ([packaging/licenses/README.txt](../packaging/licenses/README.txt)). В Windows она лежит в папке установки, в macOS в `Kabosu.app/Contents/Resources`, в пакетах Linux и AppImage в `/usr/share/licenses/kabosu`.

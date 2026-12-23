@@ -16,6 +16,7 @@ import {
   verifyBuiltCore,
   verifyCoreManifest,
 } from './core-build.mjs'
+import { writeLicenses } from './desktop-licenses.mjs'
 import { log_debug, log_error, log_info, log_success } from './utils.mjs'
 
 /**
@@ -260,6 +261,9 @@ async function localCitrusCore(target) {
   return verifyBuiltCore(cacheDir, target, CORE_MANIFEST)
 }
 
+// The core build's THIRD-PARTY-NOTICES.txt, for the licenses folder (resolveLicenses).
+let coreNotices = ''
+
 async function resolveCore() {
   await fsp.mkdir(SIDECAR_DIR, { recursive: true })
   const isWin = platform === 'win32'
@@ -298,6 +302,13 @@ async function resolveCore() {
     )
   } else {
     core = await localCitrusCore(target)
+  }
+
+  coreNotices = path.join(path.dirname(core.file), 'THIRD-PARTY-NOTICES.txt')
+  if (!fs.existsSync(coreNotices)) {
+    throw new Error(
+      `[core] ${coreNotices} is missing: the core must come from scripts/core-build.mjs, which writes it`,
+    )
   }
 
   if (
@@ -523,6 +534,26 @@ const resolveUninstall = () => {
   })
 }
 
+// The notices of the crates and the Rust standard library the service binaries are built
+// from, which the service's release publishes next to them.
+const SERVICE_NOTICES = path.join(
+  TEMP_DIR,
+  'service',
+  SERVICE_DOWNLOAD_TAG,
+  'THIRD-PARTY-NOTICES.txt',
+)
+const resolveServiceNotices = () =>
+  resolveResource({
+    file: path.basename(SERVICE_NOTICES),
+    dir: path.dirname(SERVICE_NOTICES),
+    downloadURL: `${SERVICE_URL}/THIRD-PARTY-NOTICES.txt`,
+  })
+
+// build/licenses/: Kabosu's LICENSE and the notices of what it is built from, which every
+// installer and package carries (scripts/desktop-licenses.mjs).
+const resolveLicenses = () =>
+  writeLicenses({ core: coreNotices, service: SERVICE_NOTICES })
+
 const resolveMmdb = () =>
   resolveResource({
     file: 'Country.mmdb',
@@ -595,6 +626,8 @@ const tasks = [
     retry: 5,
     macosOnly: true,
   },
+  { name: 'service_notices', func: resolveServiceNotices, retry: 5 },
+  { name: 'licenses', func: resolveLicenses, retry: 1 },
 ]
 
 async function runTask() {

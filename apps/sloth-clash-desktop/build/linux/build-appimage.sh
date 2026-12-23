@@ -3,6 +3,7 @@
 #
 # Usage: apps/sloth-clash-desktop/build/linux/build-appimage.sh <x86_64|aarch64> <version> <out-dir>
 #   Expects the Wails binary at apps/sloth-clash-desktop/build/bin/kabosu-desktop
+#   and the licenses folder at build/bin/licenses (scripts/desktop-licenses.mjs)
 #   and must run on a Debian/Ubuntu host that has libgtk-3 and libwebkit2gtk-4.1
 #   installed — that is where the bundled copies come from. Run it from the
 #   repository root. CI runs it inside ubuntu:22.04 so the result needs no
@@ -134,6 +135,11 @@ ln -sf usr/share/applications/kabosu.desktop "$APPDIR/kabosu.desktop"
 ln -sf usr/share/icons/hicolor/512x512/apps/kabosu.png "$APPDIR/kabosu.png"
 ln -sf kabosu.png "$APPDIR/.DirIcon"
 
+# --- 3c. Licenses -------------------------------------------------------------
+# Kabosu's licenses folder, and the copyright file of every package the libraries,
+# helpers and modules above come from, with the license texts they refer to.
+bash "$LINUX/appimage-licenses.sh" "$APPDIR" "$APP/build/bin/licenses"
+
 # --- 4. Patch the compiled-in paths (same length, fail-closed) ---------------
 # "/usr/<rest>" becomes "././/<rest>": four bytes for four bytes, and with
 # cwd=usr/ (AppRun) it resolves to $APPDIR/usr/<rest>, where step 2 put the files.
@@ -157,6 +163,17 @@ while IFS= read -r rel; do
   target="$APPDIR/usr/${rel#././/}"
   [ -e "$target" ] || { echo "::error::patched path $rel has no file at $target"; exit 1; }
 done < <(perl -0777 -ne 'while (/(\.\/\.\/\/[\x21-\x7e]*?webkit2gtk-4\.1(?:\/[\x21-\x7e]*)?)\0/g) { print "$1\n" }' "$APPDIR"/usr/lib/libwebkit2gtk-4.1.so.0 | sort -u)
+
+# The LGPL wants a changed library to say so.
+cat >> "$APPDIR/usr/share/licenses/kabosu/SYSTEM-LIBRARIES.txt" <<'EOF'
+
+Two changes are made to these libraries, by build-appimage.sh in Kabosu's source:
+in libwebkit2gtk-4.1.so.0, the absolute paths of WebKit's helper programs
+(/usr/...webkit2gtk-4.1...) are rewritten to relative paths of the same length
+(././/...webkit2gtk-4.1...), so that WebKit starts the helpers inside the
+AppImage; and the library search path (RPATH) of the bundled libraries and
+helpers is set to the AppImage's usr/lib.
+EOF
 
 # --- 5. Pack --------------------------------------------------------------
 curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o "$TOOLS/appimagetool" \

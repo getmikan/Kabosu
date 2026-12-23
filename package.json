@@ -26,6 +26,7 @@
     "desktop:build:linux:arm64": "node scripts/wails.mjs build -platform linux/arm64 -clean -tags webkit2_41",
     "test:required": "node tests/required/run-required-tests.mjs",
     "test:icons": "node --test tests/icons/windows-icon.test.mjs",
+    "test:licenses": "node --test tests/desktop-licenses.test.mjs",
     "updater": "node scripts/updater.mjs",
     "updater-fixed-webview2": "node scripts/updater-fixed-webview2.mjs",
     "fix-alpha-version": "node scripts/fix-alpha_version.mjs",

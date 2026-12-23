@@ -13,6 +13,8 @@ From repo root:
 - backend tests: `go test ./...` in `apps/sloth-clash-desktop`
 - backend build: `go build ./...` in `apps/sloth-clash-desktop`
 - frontend type safety: `pnpm tsc --noEmit` in `apps/sloth-clash-desktop/frontend`
+- licenses: the licenses folder copy (`pnpm run test:licenses`), the Go notices tool
+  (`go test ./...` in `scripts/notices`) and the frontend build's `dist/THIRD-PARTY-NOTICES.txt`
 - config corpus validation: `TestMihomoCorpus*`
 - runtime pipeline smoke validation: `TestRuntimeSmoke*`
 - runtime E2E scenarios: `TestE2ERuntime*`
