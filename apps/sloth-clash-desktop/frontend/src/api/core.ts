@@ -14,4 +14,5 @@ export {
   SetConnectionSettings,
   SetRealitySettings,
   SetTunSettings,
+  ShouldResumeSession,
 } from '../../wailsjs/go/main/App'

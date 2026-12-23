@@ -523,7 +523,8 @@ func (a *App) CheckForUpdates() UpdateState {
 //     signature is a hard error.
 //  3. Verify the downloaded installer's SHA-256 against the (now-authenticated)
 //     checksums. Any mismatch deletes the temp file and aborts — no launch.
-//  4. Only then tear down the core/TUN and launch the installer.
+//  4. Only then launch the installer and tear down the core/TUN, keeping the
+//     kill switch on (update_handoff.go).
 //
 // If the release is NOT signed by a trusted key, the update is REFUSED unless
 // `SLOTH_ALLOW_UNVERIFIED_UPDATE=1` is set (local testing only). This closes
@@ -585,20 +586,32 @@ func (a *App) ApplyUpdate() error {
 		"digested": digest != "",
 	})
 
-	// Tear down the core + TUN before handing off to the installer. The installer
-	// kills this process to replace it, bypassing the normal shutdown() path; without
-	// this the core (and its wintun adapter) survive the update and the next launch's
-	// first Connect hits an already-up TUN. See fix-tun-teardown-on-update.
-	a.traceEvent("update.teardown", "core+tun", 0, nil)
-	a.drainTunAndStopCore()
-
+	// Hand the session over (update_handoff.go). The installer starts first:
+	// ShellExecute returns once Windows has the user's consent, so the tunnel
+	// stays up through the prompt, and a declined or failed launch leaves
+	// everything as it was.
+	handoff := a.prepareUpdateHandoff()
 	if err := launchUpdateInstaller(tmp, windowsUpdateInstallerArgs()); err != nil {
+		clearUpdateResume()
 		return err
 	}
-	// Exit promptly so the elevated NSIS installer is not fighting this process
-	// (and any WebView2/mihomo children) for file locks. ShellExecute returns as
-	// soon as the UAC prompt is shown; the installer starts only after the user
-	// accepts, so a graceful Quit() from the frontend is too late and too slow.
+
+	// Tear down the core + TUN before the installer replaces the files: it waits
+	// for this process to exit (/UPDATE=<pid>), and without the teardown the core
+	// (and its wintun adapter) would survive the update and the next launch's
+	// first Connect would hit an already-up TUN. See fix-tun-teardown-on-update.
+	// The kill switch, if on, stays: the service goes on blocking until the new
+	// version, which the installer starts, reconnects.
+	a.traceEvent("update.teardown", "core+tun", 0, map[string]any{
+		"reconnect":      handoff.Reconnect,
+		"keepKillSwitch": handoff.KillSwitch,
+	})
+	// As in shutdown(): a Connect still in flight must not start the core again.
+	a.connectGen.Add(1)
+	a.drainTunAndStopCoreKeeping(handoff.KillSwitch)
+
+	// Exit without shutdown(): that would lift the kill switch the next version
+	// takes over.
 	scheduleProcessExitForUpdateHandoff()
 	return nil
 }

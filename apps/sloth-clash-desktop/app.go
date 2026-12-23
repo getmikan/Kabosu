@@ -59,6 +59,12 @@ type App struct {
 	// killSwitchArmed: a session is up and, if the user enabled the kill
 	// switch, the service must keep blocking non-VPN traffic (killswitch.go).
 	killSwitchArmed bool
+	// takeOverOnce: what the previous run left in the service (the kill
+	// switch an update handed over) is taken over once, before the first
+	// kill switch sync; resumeSession then asks the frontend to reconnect
+	// (update_handoff.go).
+	takeOverOnce        sync.Once
+	resumeSession       atomic.Bool
 	systemProxySnapshot map[string]SystemProxyServiceSnapshot
 	tunTakenOver        []tunServiceTakeover
 	connectGen          atomic.Uint64 // bumped when starting async connect or on Disconnect; invalidates in-flight worker
@@ -192,6 +198,9 @@ func (a *App) startup(ctx context.Context) {
 	bootGen := a.connectGen.Add(1)
 	go func() {
 		defer close(a.bootDone)
+		// Take over a kill switch an update (or a crashed run) left blocking
+		// before anything can sync it, and before Connect (update_handoff.go).
+		a.ensureTakenOver()
 		a.reconcileOrphanServiceCoreOnStartup()
 		a.bootActiveProfileCoreInBackground(bootGen)
 	}()
@@ -323,6 +332,14 @@ const tunDrainSettle = 1200 * time.Millisecond
 // bypassing shutdown(); if the core (and its TUN adapter) survive the update, the
 // next launch's first Connect hits an already-up TUN. See fix-tun-teardown-on-update.
 func (a *App) drainTunAndStopCore() {
+	a.drainTunAndStopCoreKeeping(false)
+}
+
+// drainTunAndStopCoreKeeping is drainTunAndStopCore for an update hand-off:
+// with keepSession the kill switch and the egress guard stay on in the
+// service, so nothing goes around the VPN until the new version reconnects
+// (update_handoff.go).
+func (a *App) drainTunAndStopCoreKeeping(keepSession bool) {
 	a.mu.RLock()
 	listen := a.effectiveCoreEndpointLocked()
 	secret := a.coreSecret
@@ -339,7 +356,9 @@ func (a *App) drainTunAndStopCore() {
 		time.Sleep(tunDrainSettle)
 	}
 
-	a.disarmKillSwitch()
+	if !keepSession {
+		a.disarmKillSwitch()
+	}
 	a.mu.Lock()
 	a.holdSystemProxy = false
 	a.stopCoreLocked()

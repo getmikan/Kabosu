@@ -25,6 +25,7 @@ import {
   SetConnectionSettings,
   SetRealitySettings,
   SetTunSettings,
+  ShouldResumeSession,
 } from './api/core'
 import { GetCorpVpnStatus } from './api/corp'
 import { GetDesyncStatus } from './api/desync'
@@ -2239,7 +2240,27 @@ function App() {
   // the freshest closure) for all the usual guards + error toasts.
   const connectActionRef = useRef(connectAction)
   connectActionRef.current = connectAction
-  const canAutoConnect = autoConnectOnStartup && hasActiveProfile
+  // A start that continues a session an in-app update (or a crash) cut off
+  // connects by itself too, whatever the auto-connect setting: the kill switch
+  // still blocks until it does. The backend answers true once per process.
+  const [resumeSession, setResumeSession] = useState(false)
+  useEffect(() => {
+    void ShouldResumeSession()
+      .then((resume) => {
+        if (resume) setResumeSession(true)
+      })
+      .catch(() => {})
+  }, [])
+  // Only the first connect resumes: later profile switches must not fire
+  // another auto-connect.
+  const connectionStatus = state?.connection?.status
+  useEffect(() => {
+    if (resumeSession && connectionStatus === 'connected') {
+      setResumeSession(false)
+    }
+  }, [resumeSession, connectionStatus])
+  const canAutoConnect =
+    (autoConnectOnStartup || resumeSession) && hasActiveProfile
   useEffect(() => {
     if (!canAutoConnect) return
     let cancelled = false
@@ -2570,9 +2591,11 @@ function App() {
                     corpConnected={corpVpnEnabled && corpConnected}
                     onOpenCorp={() => setScreen('corp')}
                     onConnectClick={connectAction}
-                    onDisconnectClick={() =>
+                    onDisconnectClick={() => {
+                      // Disconnect wins over a resume still waiting to fire.
+                      setResumeSession(false)
                       void run(() => Promise.resolve(Disconnect()))
-                    }
+                    }}
                     onInstallService={() => void installService()}
                     onRefreshService={() =>
                       void (async () => {

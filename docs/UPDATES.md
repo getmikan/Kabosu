@@ -101,6 +101,38 @@ from a key that `app_update_verify.go` does not trust.
 
 On non-Windows the Settings UI shows a note and an **Open release page** button.
 
+## Windows: handing the session to the installer
+
+An update must not let traffic out around the VPN, so the kill switch stays on
+from the old version to the new one (`update_handoff.go`):
+
+1. After the download is verified, the app writes a hand-off note
+   (`%APPDATA%\SlothClash\update-resume.json`) when a session is up, then
+   launches the installer with `/S /UPDATE=<its pid> /D=<install dir>`.
+   ShellExecute returns once Windows has the user's consent, so the tunnel is
+   still up during the prompt; a declined prompt or a failed launch removes
+   the note and changes nothing.
+2. The app drains TUN and stops the core, but leaves the kill switch (and the
+   egress guard) on in the service, then exits without `shutdown()`, which
+   would lift them. With the kill switch off it disarms as before.
+3. The installer waits for that pid to exit (up to a minute, then ends that
+   process alone: it must not kill the process tree, which holds the
+   installer itself), replaces the files and refreshes the service's core pin
+   with `sc control sloth_clash_service paramchange`. The service (2.8.0+)
+   re-reads the pin and keeps running, so its firewall filters stay; an older
+   service refuses the control and is restarted as before, which drops them.
+4. On success and on failure alike, the installer starts Kabosu again as the
+   desktop user. The new process adopts the kill switch the service still
+   holds (`GET /killswitch`) before anything can sync it, reads the note, and
+   the frontend connects as with "Auto-connect on startup". When the service
+   starts the new core from its new path, it moves the kill switch's permit to
+   that path in the same firewall transaction.
+
+The note is taken once and only within 30 minutes. A kill switch the service
+still holds at start counts as a session to resume even without a note: the
+previous run ended without Disconnect. Run by hand, without `/UPDATE=`, the
+installer behaves as before (wizard, no automatic start).
+
 ## Key rotation
 
 `trustedUpdateKeys` is an array so a key can be rotated without bricking

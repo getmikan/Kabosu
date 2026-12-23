@@ -287,6 +287,12 @@ func ipcSlothKillSwitchDisable(ctx context.Context) (killSwitchStatus, error) {
 	return ipcSlothKillSwitchCall(ctx, http.MethodDelete, nil)
 }
 
+// ipcSlothKillSwitchStatus reads the kill switch the service holds now: a
+// new app process takes it over at start (update_handoff.go).
+func ipcSlothKillSwitchStatus(ctx context.Context) (killSwitchStatus, error) {
+	return ipcSlothKillSwitchCall(ctx, http.MethodGet, nil)
+}
+
 func ipcSlothKillSwitchCall(ctx context.Context, method string, body []byte) (killSwitchStatus, error) {
 	return ipcSlothStatusCall[killSwitchStatus](ctx, method, "/killswitch", body,
 		errors.New("the Kabosu service is too old for the kill switch: reinstall the service in Settings"))

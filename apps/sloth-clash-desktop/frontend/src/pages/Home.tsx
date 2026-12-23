@@ -363,9 +363,12 @@ export function HomePage({
       ? String(state?.connection?.lastError ?? '')
       : ''
   // A connect that failed with the kill switch on keeps the internet blocked;
-  // the main button retries, so Disconnect sits next to the error.
+  // the main button retries, so Disconnect sits next to the error. The same
+  // holds while disconnected, when Kabosu took the block over from a run an
+  // update (or a crash) ended and has not reconnected yet.
   const killSwitchHolding =
-    connectionStatus === 'error' && Boolean(state?.killSwitch?.active)
+    (connectionStatus === 'error' || connectionStatus === 'disconnected') &&
+    Boolean(state?.killSwitch?.active)
   const errorLines: string[] = (() => {
     if (lastConnectionError && error === lastConnectionError) {
       return [lastConnectionError]
@@ -908,12 +911,14 @@ export function HomePage({
         </div>
       </Expansion>
 
-      {errorLines.length ? (
+      {errorLines.length || killSwitchHolding ? (
         <div className="inlineError homeConnError" role="alert">
           <MaterialSymbol name="error" />
           <p>
-            {errorLines.join(' · ')}
-            {killSwitchHolding ? ` · ${t('ui.home.killSwitchHolding')}` : ''}
+            {[
+              ...errorLines,
+              ...(killSwitchHolding ? [t('ui.home.killSwitchHolding')] : []),
+            ].join(' · ')}
           </p>
           {killSwitchHolding ? (
             <Button
