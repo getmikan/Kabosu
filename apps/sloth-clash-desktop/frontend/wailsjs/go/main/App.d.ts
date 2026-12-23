@@ -481,6 +481,8 @@ export function SetUiLanguage(arg1: string): Promise<main.DesktopPrefs>
 
 export function SetUpdateChannel(arg1: string): Promise<main.UpdateState>
 
+export function ShouldResumeSession(): Promise<boolean>
+
 export function StartCorpVpn(
   arg1: string,
   arg2: string,

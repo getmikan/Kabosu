@@ -13,17 +13,15 @@ import (
 )
 
 // windowsUpdateInstallerArgs returns NSIS command-line switches for an in-place
-// upgrade into the directory of the running binary. /D= must be last and unquoted.
+// upgrade into the directory of the running binary: silent, and /UPDATE= makes
+// the installer wait for this process and start Kabosu again
+// (updateInstallerArgs).
 func windowsUpdateInstallerArgs() string {
-	exe, err := os.Executable()
-	if err != nil {
-		return ""
+	instDir := ""
+	if exe, err := os.Executable(); err == nil {
+		instDir = strings.TrimSpace(filepath.Dir(exe))
 	}
-	instDir := strings.TrimSpace(filepath.Dir(exe))
-	if instDir == "" {
-		return ""
-	}
-	return "/D=" + instDir
+	return updateInstallerArgs(os.Getpid(), instDir)
 }
 
 func scheduleProcessExitForUpdateHandoff() {
@@ -65,7 +63,8 @@ func launchUpdateInstaller(path, params string) error {
 		paramPtr = uintptr(unsafe.Pointer(p))
 	}
 
-	// SW_SHOWNORMAL — the installer UI should be visible after UAC.
+	// SW_SHOWNORMAL: a silent update shows no window; a manual run with these
+	// helpers would show the wizard.
 	const showNormal = 1
 	ret, _, callErr := procShellExecuteWUpdate.Call(
 		0,

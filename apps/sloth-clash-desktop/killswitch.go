@@ -14,8 +14,8 @@ import (
 // core therefore cannot leak the real IP, in Proxy and in TUN mode.
 //
 // The app "arms" it when a Connect succeeds and keeps it armed through core
-// deaths and auto-restarts; only an explicit Disconnect, app shutdown or
-// turning the preference off disarms it.
+// deaths, auto-restarts and in-app updates (update_handoff.go); only an
+// explicit Disconnect, app shutdown or turning the preference off disarms it.
 
 // errKillSwitchUnsupported is returned where the service has no firewall
 // backend for this OS yet.
@@ -57,6 +57,7 @@ func killSwitchWanted(enabled, armed bool) bool {
 // preference and the session. Safe to call from any goroutine; never holds
 // a.mu during IPC.
 func (a *App) syncKillSwitch() {
+	a.ensureTakenOver()
 	prefs := currentDesktopPrefs()
 	a.mu.RLock()
 	armed := a.killSwitchArmed
@@ -105,6 +106,7 @@ func (a *App) syncKillSwitch() {
 // recovered, traffic mode switched) and re-binds the TUN adapter. The egress
 // guard (egressguard.go) follows the same session.
 func (a *App) armKillSwitch() {
+	a.ensureTakenOver()
 	a.mu.Lock()
 	a.killSwitchArmed = true
 	a.mu.Unlock()
@@ -116,6 +118,9 @@ func (a *App) armKillSwitch() {
 // Synchronous so the user is never left offline after the app exits, and so
 // the service puts the adapter settings back before the app goes away.
 func (a *App) disarmKillSwitch() {
+	// Take over an inherited block first, so the adoption cannot re-arm the
+	// session this call ends.
+	a.ensureTakenOver()
 	a.mu.Lock()
 	a.killSwitchArmed = false
 	a.mu.Unlock()

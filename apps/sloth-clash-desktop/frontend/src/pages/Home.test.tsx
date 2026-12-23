@@ -359,3 +359,31 @@ describe('exit IP and flags on Home', () => {
     expect(home('VPN', null)).not.toContain('flagcdn.com')
   })
 })
+
+describe('kill switch holding on Home', () => {
+  const holding = (status: string, active: boolean) =>
+    homeWith({
+      state: {
+        connection: { status },
+        mode: { current: 'rule' },
+        killSwitch: { active },
+      } as main.AppState,
+    })
+
+  /** The notice under the connection card, if Home shows one. */
+  const notice = (html: string) =>
+    html.split('homeConnError')[1]?.split('</div>')[0]
+
+  it('says the block holds and offers Disconnect after a cut-off session', () => {
+    // Kabosu took the block over from the run an update ended and has not
+    // reconnected yet.
+    const box = notice(holding('disconnected', true)) ?? ''
+    expect(box).toContain(en.ui.home.killSwitchHolding)
+    expect(box).toContain(`>${en.ui.home.disconnect}<`)
+  })
+
+  it('says nothing while connecting or with no block', () => {
+    expect(notice(holding('connecting', true))).toBeUndefined()
+    expect(notice(holding('disconnected', false))).toBeUndefined()
+  })
+})

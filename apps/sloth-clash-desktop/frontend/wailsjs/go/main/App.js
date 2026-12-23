@@ -630,6 +630,10 @@ export function SetUpdateChannel(arg1) {
   return window['go']['main']['App']['SetUpdateChannel'](arg1)
 }
 
+export function ShouldResumeSession() {
+  return window['go']['main']['App']['ShouldResumeSession']()
+}
+
 export function StartCorpVpn(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['StartCorpVpn'](arg1, arg2, arg3, arg4)
 }

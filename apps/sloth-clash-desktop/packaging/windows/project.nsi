@@ -35,6 +35,7 @@ ManifestDPIAware true
 
 !include "MUI.nsh"
 !include "Sections.nsh"
+!include "FileFunc.nsh"
 
 !define MUI_ICON "..\icon.ico"
 !define MUI_UNICON "..\icon.ico"
@@ -44,6 +45,16 @@ ManifestDPIAware true
 !define MUI_FINISHPAGE_RUN_NOTCHECKED
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchAppAsShellUser
 !define MUI_ABORTWARNING
+
+# In-app update (the app passes /S /UPDATE=<its pid> /D=<dir>, see
+# app_update_launch_windows.go and update_handoff.go): the pid of the Kabosu
+# process that handed over, or empty for a normal run.
+Var UpdatePid
+
+# Never skip a file that cannot be written: a silent update would otherwise
+# go on with the old Kabosu.exe next to a new core pin. Retry or fail instead
+# (a failed update starts the old version again, see .onInstFailed).
+AllowSkipFiles off
 
 # Remember installer language; LangDLL picks a sensible default from the OS UI language.
 !define MUI_LANGDLL_REGISTRY_ROOT HKCU
@@ -166,8 +177,9 @@ ShowInstDetails show
 
 sloth_vcredist_dl_fail:
     # NB: MB_ICONEXCLAMATION (not MB_ICONWARNING) — older NSIS builds only
-    # know the legacy WinAPI name. Both map to 0x30 at runtime.
-    MessageBox MB_OK|MB_ICONEXCLAMATION "$(SL_VCREDIST_DOWNLOAD_FAIL)"
+    # know the legacy WinAPI name. Both map to 0x30 at runtime. /SD: a silent
+    # update must never wait on a dialog.
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(SL_VCREDIST_DOWNLOAD_FAIL)" /SD IDOK
 
 sloth_vcredist_ok:
     SetDetailsPrint both
@@ -186,6 +198,27 @@ Section "${INFO_PRODUCTNAME}" SecApp
 
     !insertmacro wails.webview2runtime
     !insertmacro sloth.vcRedistRuntime
+
+    ; In-app update: the app takes its core down and exits by itself, leaving
+    ; the kill switch on. Wait for it rather than kill it half-way. It must be
+    ; gone before the /T kill below: Windows records the app as the parent of
+    ; this elevated installer, so killing the app's tree would end the
+    ; installer too.
+    ${If} $UpdatePid > 0
+        DetailPrint "Waiting for Kabosu to close (pid $UpdatePid)..."
+        System::Call 'kernel32::OpenProcess(i 0x00100000, i 0, i $UpdatePid) p .r0'
+        ${If} $0 P<> 0
+            ; SYNCHRONIZE handle: wait up to a minute.
+            System::Call 'kernel32::WaitForSingleObject(p r0, i 60000) i .r1'
+            System::Call 'kernel32::CloseHandle(p r0)'
+            ${If} $1 <> 0
+                ; Still running: end that process alone, without its tree.
+                nsExec::ExecToStack 'taskkill /F /PID $UpdatePid /FI "IMAGENAME eq ${PRODUCT_EXECUTABLE}"'
+                Pop $0
+                Pop $1
+            ${EndIf}
+        ${EndIf}
+    ${EndIf}
 
     ; Close running instance if any (no extra prompt — same idea as silent upgrade flows).
     ; Graceful-ish close handling: Windows may keep the exe locked briefly even after taskkill.
@@ -208,15 +241,22 @@ Section "${INFO_PRODUCTNAME}" SecApp
     DetailPrint "taskkill exit $0 — continuing anyway."
   AfterKillMsg:
     Sleep 650
-    nsExec::ExecToStack 'tasklist /FI "IMAGENAME eq ${PRODUCT_EXECUTABLE}" | find /I "${PRODUCT_EXECUTABLE}"'
-    Pop $0
-    Pop $1
-    StrCmp $0 "0" ProcessStillRunning 0
+    ; The executable can be replaced once no process runs it: test that
+    ; directly. (A "tasklist | find" check cannot work here, nsExec starts no
+    ; shell to run the pipe.)
+    ${If} ${FileExists} "$INSTDIR\${PRODUCT_EXECUTABLE}"
+        ClearErrors
+        FileOpen $0 "$INSTDIR\${PRODUCT_EXECUTABLE}" a
+        ${If} ${Errors}
+            Goto ProcessStillRunning
+        ${EndIf}
+        FileClose $0
+    ${EndIf}
     Goto ProcessesClosed
   ProcessStillRunning:
     IntOp $2 $2 + 1
     IntCmp $2 12 0 KillAndWaitLoop 0
-    MessageBox MB_ICONSTOP|MB_OK "${INFO_PRODUCTNAME} is still running. Close it manually, then run this installer again."
+    MessageBox MB_ICONSTOP|MB_OK "${INFO_PRODUCTNAME} is still running. Close it manually, then run this installer again." /SD IDOK
     Abort
   ProcessesClosed:
     ; Give AV/indexers a brief window to release the executable handle.
@@ -253,18 +293,29 @@ Section "${INFO_PRODUCTNAME}" SecApp
     nsExec::ExecToStack '"$SYSDIR\reg.exe" add "HKLM\SYSTEM\CurrentControlSet\Services\sloth_clash_service" /v Environment /t REG_MULTI_SZ /d "SLOTH_CLASH_CORE_SHA256=${SLOTH_CORE_SHA256_PINS}" /f'
     Pop $0
     Pop $1
-    ; Restart the service IN PLACE so the new environment takes effect now. The
-    ; service's ImagePath lives in a temp dir kept alive only by the running
-    ; process's file lock, so we must stop and immediately start (the binary is
-    ; still on disk during this installer run) — never leave it stopped, or the
-    ; temp binary can be reaped and the service becomes unstartable.
-    nsExec::ExecToStack '"$SYSDIR\sc.exe" stop sloth_clash_service'
+    ; Services from 2.8.0 re-read the pin on "paramchange" and keep running.
+    ; That keeps the kill switch an in-app update leaves on: its firewall
+    ; filters last only as long as the service process.
+    nsExec::ExecToStack '"$SYSDIR\sc.exe" control sloth_clash_service paramchange'
     Pop $0
     Pop $1
-    Sleep 1200
-    nsExec::ExecToStack '"$SYSDIR\sc.exe" start sloth_clash_service'
-    Pop $0
-    Pop $1
+    ${If} $0 != "0"
+        ; An older service refuses the control (1052), a stopped one cannot
+        ; take it: restart it IN PLACE so the new environment takes effect
+        ; now. Installs from before 2.4.0 run the service from a temp dir kept
+        ; alive only by the running process's file lock, so stop and
+        ; immediately start (the binary is still on disk during this
+        ; installer run) — never leave it stopped, or the temp binary can be
+        ; reaped and the service becomes unstartable.
+        DetailPrint "Restarting the helper service (paramchange: $0)..."
+        nsExec::ExecToStack '"$SYSDIR\sc.exe" stop sloth_clash_service'
+        Pop $0
+        Pop $1
+        Sleep 1200
+        nsExec::ExecToStack '"$SYSDIR\sc.exe" start sloth_clash_service'
+        Pop $0
+        Pop $1
+    ${EndIf}
   RepinSkip:
 
     CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
@@ -293,8 +344,19 @@ SectionEnd
 ; After the sections: ${SecLookups} exists only from its Section on.
 Function .onInit
   SetShellVarContext current
+  ; Silent runs (/S) skip the language dialog by themselves.
   !insertmacro MUI_LANGDLL_DISPLAY
   !insertmacro wails.checkArchitecture
+
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/UPDATE=" $UpdatePid
+  ${If} ${Errors}
+    StrCpy $UpdatePid ""
+  ${Else}
+    ; A number or nothing.
+    IntOp $UpdatePid $UpdatePid + 0
+  ${EndIf}
 
   SetRegView 64
   ClearErrors
@@ -302,6 +364,21 @@ Function .onInit
   ${IfNot} ${Errors}
   ${AndIf} $0 == 0
     !insertmacro UnselectSection ${SecLookups}
+  ${EndIf}
+FunctionEnd
+
+; An in-app update starts Kabosu again whether the install worked or not: the
+; app it replaces ended itself for it, and with the kill switch on the
+; internet stays blocked until Kabosu reconnects.
+Function .onInstSuccess
+  ${If} $UpdatePid > 0
+    Call LaunchAppAsShellUser
+  ${EndIf}
+FunctionEnd
+
+Function .onInstFailed
+  ${If} $UpdatePid > 0
+    Call LaunchAppAsShellUser
   ${EndIf}
 FunctionEnd
 

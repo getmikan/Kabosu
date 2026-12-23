@@ -58,10 +58,17 @@ var errIPCServiceVersionUnavailable = errors.New("service version unavailable")
 // the adapters the app names (older services removed every wintun adapter,
 // other apps' too), and a core stop waits for the process to exit.
 //
+// 2.8.0 keeps the kill switch through an in-app update (update_handoff.go):
+// it re-reads the core pin on "sc control paramchange", so the installer no
+// longer restarts it (a restart ends the kill switch's firewall filters), and
+// it moves the kill switch's permit to a core started from a new path in the
+// same firewall transaction. With an older service the installer falls back
+// to a restart, and the block drops until Kabosu reconnects.
+//
 // ⚠️ SEQUENCING: only ship this bump once the service binaries are actually
 // published (Release CI → rolling per-triple tags) and pulled by prebuild —
 // otherwise the banner can never clear.
-const expectedSlothServiceVersion = "2.7.0"
+const expectedSlothServiceVersion = "2.8.0"
 
 // ServiceRuntimeInfo is the health/version snapshot the UI uses to decide
 // whether to nudge the user to update the privileged helper service.
