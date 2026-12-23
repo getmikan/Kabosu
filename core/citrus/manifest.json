@@ -3,8 +3,8 @@
   "name": "Citrus",
   "upstream": "https://github.com/getmikan/Citrus",
   "branch": "dev",
-  "tag": "dev-d53ec6b49dbc",
-  "commit": "d53ec6b49dbc873569c981fa65ef53e7d4ffcff2",
+  "tag": "dev-95981355f027",
+  "commit": "95981355f027367ce69e7fdd0ae71a0ca491f05f",
   "assets": {
     "windows-amd64": {
       "file": "citrus-windows-amd64.exe"
